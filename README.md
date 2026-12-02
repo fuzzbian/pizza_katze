@@ -46,15 +46,26 @@ when Android asks.
 ```json
 {
   "app": "pizza_katze",
-  "version": 1,
-  "name": "basic rock",
+  "version": 2,
+  "name": "rock + fill",
   "bpm": 96,
+  "meter": "4/4",
   "bars": 2,
-  "steps": [["C","[H]","K"], ["[H]"], ...16 entries...]
+  "bar1": [
+    [["C>","K"],["[H]"]],
+    [["[H]","S"],["[H]","(S)"]],
+    ...one line per beat...
+  ],
+  "bar2": [ ... ]
 }
 ```
-Instruments: `H` open hi-hat, `[H]` closed hi-hat, `K` kick, `S` snare,
-`C` crash/cymbal, `T` tom.
+- `meter`: `4/4`, `3/4`, `5/4`, `6/8` (3+3) or `7/8` (2+2+3).
+- Each bar is a list of beat groups; each group is a list of 8th-note slots.
+  In x/4 measures a group with 3 slots is a triplet.
+- Instruments: `C` crash, `R` ride, `H` open hi-hat, `[H]` closed hi-hat,
+  `T` tom, `F` floor tom, `S` snare, `K` kick.
+- `K>` = accent, `(S)` = ghost note.
+- Version 1 files (`"steps"`: 16 straight 8ths) still load, as 4/4.
 
 ## Changing things
 Edit `app/src/main/assets/www/index.html` and rebuild. The Java side
