@@ -8,3 +8,4 @@ captures/
 desktop/node_modules/
 desktop/dist/
 desktop/www/
+!desktop/build/
