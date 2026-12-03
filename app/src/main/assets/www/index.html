@@ -35,6 +35,7 @@ svg{display:block;shape-rendering:crispEdges}
 .bar{display:grid;column-gap:5px;min-height:0}
 .grp{display:grid;gap:2px;min-height:0;background:var(--line)}
 .grp.tri{background:#a9772f}
+.fill{background:var(--panel)}
 .t{container-type:size;position:relative;background:var(--panel);display:flex;flex-direction:column;justify-content:space-between;--p:4px;padding:3px var(--p);text-align:left;min-height:0}
 .grp.tri .t{--p:2px}
 .t .ls{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-wrap:wrap;gap:1px .2em;align-content:flex-start;font-size:16px;font-size:clamp(14px,min(46cqw,36cqh),72px);line-height:.92}
@@ -82,6 +83,7 @@ svg{display:block;shape-rendering:crispEdges}
 .btn.pri{background:var(--cy);color:#140c04;--c:var(--cy)}
 .btn.tg{--c:#5a4128;color:var(--dim)}
 .btn.tg[aria-pressed=true]{--c:var(--cy);background:#3d2806;color:var(--ink)}
+.btn:disabled{opacity:.3;cursor:default;pointer-events:none}
 .btn[hidden]{display:none}
 .mtr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .mtr .btn{min-height:clamp(52px,22cqh,90px);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:.9}
@@ -139,7 +141,7 @@ svg{display:block;shape-rendering:crispEdges}
  <div class="box px">
   <div class="bh"><h2 id="mh">SETUP</h2><button class="btn pri px" id="mclose">done</button></div>
   <div class="mtr" id="mtr"></div>
-  <div class="row"><button class="btn px tg" data-bars="1">1 bar</button><button class="btn px tg" data-bars="2">2 bars</button><button class="btn px" id="copyb">copy bar 1 → 2</button></div>
+  <div class="row"><button class="btn px tg" data-fine="0">8ths</button><button class="btn px tg" data-fine="1">16ths</button><button class="btn px tg" data-bars="1">1 bar</button><button class="btn px tg" data-bars="2">2 bars</button><button class="btn px" id="copyb" aria-label="Copy bar 1 to bar 2">copy 1 → 2</button></div>
  </div>
 </div>
 
@@ -176,6 +178,8 @@ const col=id=>`var(--${id==='[H]'?'CH':id})`;
 /* each measure = beat groups, each group = number of 8th notes in it */
 const METERS={'4/4':[2,2,2,2],'3/4':[2,2,2],'5/4':[2,2,2,2,2],'6/8':[3,3],'7/8':[2,2,3]};
 const MDESC={'4/4':'4 beats','3/4':'3 beats','5/4':'5 beats','6/8':'3+3','7/8':'2+2+3'};
+/* fine = 16ths: every 8th splits in two; then the beat is one bar, shown in two rows */
+const defN=(m,fine,g)=>METERS[m][g]*(fine?2:1);   // tiles per beat group when not switched to a triplet
 const simple=m=>m.endsWith('/4');
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -192,6 +196,7 @@ $('#logo').innerHTML=spr(CAT,{o:'#f4a259',e:'#0c0804',p:'#ff7aa2'},3)+spr(PIZ,{c
 try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
 /* 8th note, and 8th note with a little 3 for triplets */
 const EN=['....x..','....xx.','....x.x','....x..','....x..','.xxxx..','xxxxx..','xxxx...','.xx....'];
+const SN=['....x..','....xx.','....x.x','....xx.','....x.x','.xxxx..','xxxxx..','xxxx...','.xx....'];
 const T3=EN.map((r,i)=>(['xxx.','..x.','.xx.','..x.','xxx.'][i]||'....')+r.slice(1));
 const TRI=f=>Array.from({length:11},(_,r)=>{const e=r<=5?r:10-r;return Array.from({length:7},(_,c)=>c===0||c===e||(f&&c<e)?'x':'.').join('')});
 const FOLD=['bbbbb.......','bLLLLbbbbbbb','bLLLLLLLLLLb','bLLLLLLLLLLb','bLLLLLLLLLLb','bLLLLLLLLLLb','bLLLLLLLLLLb','bLLLLLLLLLLb','bbbbbbbbbbbb'];
@@ -208,7 +213,7 @@ setPlayIcon(false);
    beat.m[bar][group][slot] = [{id,v}]   v: 0 normal, 1 accent, -1 ghost
    file: "bar1": [[slot,slot],[slot,slot,slot],...]  notes as "K", "K>" (accent), "(K)" (ghost) */
 const clampBpm=v=>Math.min(300,Math.max(40,Math.round(+v)||96));
-const blankBar=m=>METERS[m].map(e=>Array.from({length:e},()=>[]));
+const blankBar=(m,fine)=>METERS[m].map((e,g)=>Array.from({length:defN(m,fine,g)},()=>[]));
 const clone=x=>JSON.parse(JSON.stringify(x));
 const noteStr=n=>n.v>0?n.id+'>':n.v<0?'('+n.id+')':n.id;
 function noteParse(s){if(typeof s!=='string')return null;let v=0,r;
@@ -220,18 +225,19 @@ function parse(o){
  const name=String(o.name||'untitled').slice(0,40),bpm=clampBpm(o.bpm),bars=o.bars===1?1:2;
  if(Array.isArray(o.steps)){ // version 1 files: 16 straight 8ths in 4/4
   const m=[0,1].map(b=>[0,1,2,3].map(g=>[0,1].map(k=>slotParse(o.steps[b*8+g*2+k]))));
-  return{name,bpm,bars,meter:'4/4',m}}
- const meter=METERS[o.meter]?o.meter:'4/4';
+  return{name,bpm,bars,meter:'4/4',fine:false,m}}
+ // "16ths" was briefly a measure of its own: read it as 4/4 in 16ths
+ const fine=o.sixteenths===true||o.meter==='16ths',meter=METERS[o.meter]?o.meter:'4/4';
  if(!Array.isArray(o.bar1))throw new Error('no bars');
  const m=[o.bar1,o.bar2].map(bd=>METERS[meter].map((e,g)=>{
   const src=Array.isArray(bd)&&Array.isArray(bd[g])?bd[g]:[];
-  const n=e===2&&simple(meter)&&src.length===3?3:e;
+  const n=e===2&&simple(meter)&&src.length===3?3:defN(meter,fine,g);
   return Array.from({length:n},(_,k)=>slotParse(src[k]))}));
- return{name,bpm,bars,meter,m}}
+ return{name,bpm,bars:fine?1:bars,meter,fine,m}}
 const ser=bar=>bar.map(g=>g.map(s=>s.map(noteStr)));
-const toObj=()=>({app:'pizza_katze',version:2,name:beat.name,bpm:beat.bpm,meter:beat.meter,bars:beat.bars,bar1:ser(beat.m[0]),bar2:ser(beat.m[1])});
+const toObj=()=>({app:'pizza_katze',version:2,name:beat.name,bpm:beat.bpm,meter:beat.meter,sixteenths:beat.fine,bars:beat.bars,bar1:ser(beat.m[0]),bar2:ser(beat.m[1])});
 function toJSON(){const o=toObj(),L=['{'];
- ['app','version','name','bpm','meter','bars'].forEach(k=>L.push(`  ${JSON.stringify(k)}: ${JSON.stringify(o[k])},`));
+ ['app','version','name','bpm','meter','sixteenths','bars'].forEach(k=>L.push(`  ${JSON.stringify(k)}: ${JSON.stringify(o[k])},`));
  ['bar1','bar2'].forEach((k,i)=>{L.push(`  "${k}": [`);o[k].forEach((g,j)=>L.push('    '+JSON.stringify(g)+(j<o[k].length-1?',':'')));L.push('  ]'+(i?'':','))});
  L.push('}');return L.join('\n')}
 const DEMO={name:'rock + fill',bpm:96,meter:'4/4',bars:2,
@@ -246,22 +252,37 @@ const changed=()=>{dirty=true;persist()};
 
 /* ---------- grid ---------- */
 const grid=$('#grid');let tileMap={};
-function label(g,k){if(simple(beat.meter))return k===0?String(g+1):k===1?'+':'a';
- let s=0;for(let i=0;i<g;i++)s+=METERS[beat.meter][i];return String(s+k+1)}
+/* counts: 8ths "1 +", triplets "1 + a", 16ths "1 e + a"; 6/8 and 7/8 count every 8th */
+/* counts: x/4 beats "1 +", triplets "1 + a", 16ths "1 e + a";
+   6/8 and 7/8 count every 8th "1 2 3", in 16ths "1 + 2 + 3 +" */
+const eighthsBefore=g=>{let s=0;for(let i=0;i<g;i++)s+=METERS[beat.meter][i];return s};
+function label(g,k,n){if(simple(beat.meter))return k===0?String(g+1):n===4?['','e','+','a'][k]:k===1?'+':'a';
+ if(beat.fine)return k%2?'+':String(eighthsBefore(g)+k/2+1);
+ return String(eighthsBefore(g)+k+1)}
+const longLabel=(b,g,k)=>{const n=beat.m[b][g].length,l=label(g,k,n);
+ if(simple(beat.meter))return k>0?(g+1)+l:l;return beat.fine&&k%2?(eighthsBefore(g)+(k-1)/2+1)+l:l};
 const chip=n=>`<b class="${n.v>0?'ac':n.v<0?'gh':''}" style="--n:${col(n.id)}">${n.v<0?'('+n.id+')':n.id}</b>`;
 const sorted=st=>IDS.map(id=>st.find(n=>n.id===id)).filter(Boolean);
 const vname=v=>v>0?' accent':v<0?' ghost':'';
 function drawTile(b,g,k){const t=tileMap[`${b}-${g}-${k}`];if(!t)return;const ord=sorted(beat.m[b][g][k]);
  t.querySelector('.ls').innerHTML=ord.map(chip).join('');
- t.setAttribute('aria-label',`bar ${b+1} count ${label(g,k)}: ${ord.length?ord.map(n=>NAME[n.id]+vname(n.v)).join(', '):'empty'}`)}
-function buildGrid(){const ms=METERS[beat.meter],E=ms.reduce((a,c)=>a+c,0);
- grid.style.aspectRatio=`${E}/2`;tileMap={};
- grid.innerHTML=[0,1].map(b=>`<div class="bar${b>=beat.bars?' off':''}" style="grid-template-columns:${ms.map(e=>`minmax(0,${e}fr)`).join(' ')}">`+
-  beat.m[b].map((gr,g)=>`<div class="grp${gr.length!==ms[g]?' tri':''}" style="grid-template-columns:repeat(${gr.length},minmax(0,1fr))">`+
-   gr.map((_,k)=>`<button class="t" data-b="${b}" data-g="${g}" data-k="${k}"${b>=beat.bars?' tabindex="-1"':''}><span class="ls"></span><span class="ft"><span>${label(g,k)}</span>${spr(gr.length!==ms[g]?T3:EN,{},2)}</span></button>`).join('')+
-  '</div>').join('')+'</div>').join('');
+ t.setAttribute('aria-label',`bar ${b+1} count ${longLabel(b,g,k)}: ${ord.length?ord.map(n=>NAME[n.id]+vname(n.v)).join(', '):'empty'}`)}
+function buildGrid(){const ms=METERS[beat.meter],fine=beat.fine,all=ms.map((_,g)=>g);
+ // rows of the grid: [bar, beat groups in that row]. 16ths: the one bar is split over two rows
+ let rows=[[0,all],[1,all]],W=ms.reduce((a,c)=>a+c,0);
+ if(fine){const half=Math.ceil(W/2),r1=[];let n=0;for(const g of all){if(r1.length&&n>=half)break;r1.push(g);n+=ms[g]}
+  rows=[[0,r1],[0,all.filter(g=>!r1.includes(g))]];W=Math.max(n,W-n)}
+ // tiles per row: W in 8ths, 2W in 16ths; two rows either way -> square-ish tiles
+ grid.style.aspectRatio=`${fine?W*2:W}/2`;tileMap={};
+ grid.innerHTML=rows.map(([b,gs])=>{const used=gs.reduce((a,g)=>a+ms[g],0),cols=gs.map(g=>`minmax(0,${ms[g]}fr)`);
+  if(used<W)cols.push(`minmax(0,${W-used}fr)`); // shorter second row: empty space instead of stretched tiles
+  return `<div class="bar${b>=beat.bars?' off':''}" style="grid-template-columns:${cols.join(' ')}">`+
+  gs.map(g=>{const gr=beat.m[b][g],n=gr.length,tri=n!==defN(beat.meter,fine,g);
+   return `<div class="grp${tri?' tri':''}" style="grid-template-columns:repeat(${n},minmax(0,1fr))">`+
+    gr.map((_,k)=>`<button class="t" data-b="${b}" data-g="${g}" data-k="${k}"${b>=beat.bars?' tabindex="-1"':''}><span class="ls"></span><span class="ft"><span>${label(g,k,n)}</span>${spr(tri?T3:fine?SN:EN,{},2)}</span></button>`).join('')+
+   '</div>'}).join('')+(used<W?'<div class="fill"></div>':'')+'</div>'}).join('');
  grid.querySelectorAll('.t').forEach(t=>{tileMap[`${t.dataset.b}-${t.dataset.g}-${t.dataset.k}`]=t;drawTile(+t.dataset.b,+t.dataset.g,+t.dataset.k)});
- $('#meas').innerHTML=`<b>${beat.meter}</b><small>${beat.bars} bar${beat.bars>1?'s':''}</small>`}
+ $('#meas').innerHTML=`<b>${beat.meter}</b><small>${fine?'16ths':`${beat.bars} bar${beat.bars>1?'s':''}`}</small>`}
 function drawAll(){buildGrid();$('#bpm').value=beat.bpm;$('#name').value=beat.name}
 drawAll();
 
@@ -341,7 +362,7 @@ const P={b:0,g:0,k:0};let mode=0;const pick=$('#pick');
 const slot=()=>beat.m[P.b][P.g][P.k];
 $('#opts').innerHTML=INST.map(x=>`<button class="op px" data-id="${x.id}" style="--n:${col(x.id)}"><b>${x.id}</b><small>${x.name}</small></button>`).join('');
 function drawPick(){const gr=beat.m[P.b][P.g],st=slot();
- $('#ph').textContent=`BAR ${P.b+1} · ${label(P.g,P.k)}`;
+ $('#ph').textContent=`BAR ${P.b+1} · ${longLabel(P.b,P.g,P.k)}`;
  document.querySelectorAll('.op').forEach(b=>{const n=st.find(x=>x.id===b.dataset.id);
   b.classList.toggle('sel',!!n);b.classList.toggle('ac',!!n&&n.v>0);
   b.querySelector('b').textContent=n&&n.v<0?`(${n.id})`:b.dataset.id;
@@ -358,10 +379,13 @@ $('#opts').onclick=e=>{const b=e.target.closest('.op');if(!b)return;const id=b.d
   if(audio())hit(id,ctx.currentTime,mode)}
  drawTile(P.b,P.g,P.k);drawPick();changed()};
 $('#dyn').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;mode=+b.dataset.v;drawPick()};
-$('#tri').onclick=()=>{const gr=beat.m[P.b][P.g];
- if(gr.length===2){beat.m[P.b][P.g]=[gr[0],[],gr[1]];if(P.k===1)P.k=2}
- else{const mg=clone(gr[2]);gr[1].forEach(n=>{if(!mg.some(x=>x.id===n.id))mg.push(n)});beat.m[P.b][P.g]=[gr[0],mg];P.k=Math.min(P.k,1)}
- buildGrid();drawPick();changed()};
+const merge=(a,b)=>{const m=clone(b);a.forEach(n=>{if(!m.some(x=>x.id===n.id))m.push(clone(n))});return m};
+/* ÷3: 8ths (2) or 16ths (4) <-> triplet (3); notes move to the nearest spot */
+$('#tri').onclick=()=>{const gr=beat.m[P.b][P.g],d=defN(beat.meter,beat.fine,P.g);let nw;
+ if(gr.length===3){if(d===4){nw=[gr[0],gr[1],[],gr[2]];P.k=[0,1,3][P.k]}else{nw=[gr[0],merge(gr[1],gr[2])];P.k=Math.min(P.k,1)}}
+ else if(gr.length===4){nw=[gr[0],gr[1],merge(gr[2],gr[3])];P.k=[0,1,2,2][P.k]}
+ else{nw=[gr[0],[],gr[1]];if(P.k===1)P.k=2}
+ beat.m[P.b][P.g]=nw;buildGrid();drawPick();changed()};
 function step(d){const L=slots(),i=L.findIndex(x=>x.b===P.b&&x.g===P.g&&x.k===P.k),x=L[(i+d+L.length)%L.length];Object.assign(P,{b:x.b,g:x.g,k:x.k});drawPick()}
 $('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
 $('#clr').onclick=()=>{beat.m[P.b][P.g][P.k]=[];drawTile(P.b,P.g,P.k);drawPick();changed()};
@@ -372,12 +396,28 @@ document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.
 /* ---------- bar setup ---------- */
 $('#mtr').innerHTML=Object.keys(METERS).map(m=>`<button class="btn px tg" data-m="${m}"><b>${m}</b><small>${MDESC[m]}</small></button>`).join('');
 function drawMeas(){document.querySelectorAll('#mtr [data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===beat.meter));
- document.querySelectorAll('[data-bars]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bars===beat.bars))}
+ document.querySelectorAll('[data-bars]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bars===beat.bars));
+ document.querySelectorAll('[data-fine]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.fine==='1')===beat.fine));
+ // 16ths is always one bar: "1 bar" stays selected, "2 bars" and copy are greyed out
+ document.querySelectorAll('[data-bars="2"],#copyb').forEach(b=>{b.disabled=beat.fine;b.hidden=false})}
 $('#meas').onclick=()=>{drawMeas();$('#measov').classList.add('open');$('#mclose').focus()};
-$('#mtr').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||b.dataset.m===beat.meter)return;const m=b.dataset.m,ms=METERS[m];
- // keep the notes in order, 8th by 8th; what doesn't fit is dropped
- beat.m=beat.m.map(bar=>{const flat=bar.flat();let i=0;return ms.map(e=>Array.from({length:e},()=>i<flat.length?flat[i++]:[]))});
+/* switching measure: every note keeps its place in time (counted in 8ths from the start of the bar);
+   notes that fall between the new tiles go to the tile just before; what's past the new bar end is dropped */
+function relayout(bar,from,to,fine){const fm=METERS[from],tm=METERS[to],out=blankBar(to,fine),pos=[],start={};let end=0;
+ tm.forEach((e,g)=>{start[end]=g;for(let k=0;k<out[g].length;k++)pos.push({g,k,t:end+e*k/out[g].length});end+=e});
+ let s=0;bar.forEach((gr,g)=>{const e=fm[g]||2;
+  // a triplet beat stays a triplet if the new measure has a beat at the same spot
+  const tg=start[s];if(gr.length===3&&e===2&&tg!==undefined&&tm[tg]===2&&simple(to)){out[tg]=clone(gr);s+=e;return}
+  gr.forEach((st,k)=>{const at=s+e*k/gr.length;if(!st.length||at>=end-1e-9)return;
+  let dst=pos[0];for(const p of pos){if(p.t<=at+1e-9)dst=p;else break}
+  const d=out[dst.g][dst.k];st.forEach(n=>{if(!d.some(x=>x.id===n.id))d.push(clone(n))})});s+=e});
+ return out}
+$('#mtr').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||b.dataset.m===beat.meter)return;const m=b.dataset.m;
+ beat.m=beat.m.map(bar=>relayout(bar,beat.meter,m,beat.fine));
  beat.meter=m;buildGrid();drawMeas();changed()};
+/* 8ths / 16ths: notes keep their place in time; 16ths is always one bar (bar 2 is kept, just hidden) */
+document.querySelectorAll('[data-fine]').forEach(b=>b.onclick=()=>{const fine=b.dataset.fine==='1';if(fine===beat.fine)return;
+ beat.m=beat.m.map(bar=>relayout(bar,beat.meter,beat.meter,fine));beat.fine=fine;if(fine)beat.bars=1;buildGrid();drawMeas();changed()});
 document.querySelectorAll('[data-bars]').forEach(b=>b.onclick=()=>{beat.bars=+b.dataset.bars;buildGrid();drawMeas();changed()});
 $('#copyb').onclick=()=>{beat.m[1]=clone(beat.m[0]);beat.bars=2;buildGrid();drawMeas();changed();toast('bar 1 copied to bar 2')};
 $('#mclose').onclick=closeOv;
@@ -430,8 +470,8 @@ function drawLib(){const L=beatsList();armed=-1;$('#fold').hidden=!NATIVE;$('#fn
  if(NATIVE)$('#fname').textContent=L===null?'no beats folder picked yet':'folder: '+(native('folderName')||'?');
  listed=(L||[]).sort((a,b)=>nm(a).localeCompare(nm(b)));
  $('#lib').innerHTML=L===null?'<li class="empty">pick a folder · your beats are kept there as .json files</li>':listed.length?listed.map((x,i)=>{
-  const o=x.o||{},ok=Array.isArray(o.bar1)||Array.isArray(o.steps),m=METERS[o.meter]?o.meter:'4/4',n=o.bars===1?1:2;
-  return `<li><button class="ld" data-i="${i}">${esc(nm(x))} <small>${ok?`${clampBpm(o.bpm)} bpm · ${m} · ${n} bar${n>1?'s':''}`:"can't read this file"}</small></button><button class="x" data-del="${i}" aria-label="Delete ${esc(nm(x))}">×</button></li>`}).join('')
+  const o=x.o||{},ok=Array.isArray(o.bar1)||Array.isArray(o.steps),f=o.sixteenths===true||o.meter==='16ths',m=METERS[o.meter]?o.meter:'4/4',n=o.bars===1||f?1:2;
+  return `<li><button class="ld" data-i="${i}">${esc(nm(x))} <small>${ok?`${clampBpm(o.bpm)} bpm · ${m} · ${f?'16ths':`${n} bar${n>1?'s':''}`}`:"can't read this file"}</small></button><button class="x" data-del="${i}" aria-label="Delete ${esc(nm(x))}">×</button></li>`}).join('')
   :'<li class="empty">no saved beats yet · tap the floppy to save one</li>'}
 $('#load').onclick=()=>{drawLib();$('#libov').classList.add('open');$('#lclose').focus()};
 function use(b,msg,from){stop();beat=b;dirty=false;src=from||null;drawAll();persist();closeOv();toast(msg||`loaded "${beat.name}"`)}
@@ -447,7 +487,7 @@ $('#open').onclick=async()=>{if(await leaveOk())$('#file').click()};
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{use(parse(JSON.parse(await f.text())))}catch(x){toast('not a pizza_katze beat file')}};
 $('#copy').onclick=()=>{navigator.clipboard.writeText(toJSON()).then(()=>toast('beat json copied'),()=>toast('copy blocked here'))};
-$('#new').onclick=async()=>{if(await leaveOk())use({name:'untitled',bpm:beat.bpm,bars:beat.bars,meter:beat.meter,m:[blankBar(beat.meter),blankBar(beat.meter)]},'new beat')};
+$('#new').onclick=async()=>{if(await leaveOk())use({name:'untitled',bpm:beat.bpm,bars:beat.bars,meter:beat.meter,fine:beat.fine,m:[blankBar(beat.meter,beat.fine),blankBar(beat.meter,beat.fine)]},'new beat')};
 $('#fold').onclick=async()=>{if(await pickFolder())toast('beats folder set');drawLib()};
 $('#lclose').onclick=closeOv;
 

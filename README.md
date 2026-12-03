@@ -56,6 +56,7 @@ when Android asks.
   "name": "rock + fill",
   "bpm": 96,
   "meter": "4/4",
+  "sixteenths": false,
   "bars": 2,
   "bar1": [
     [["C>","K"],["[H]"]],
@@ -66,8 +67,11 @@ when Android asks.
 }
 ```
 - `meter`: `4/4`, `3/4`, `5/4`, `6/8` (3+3) or `7/8` (2+2+3).
-- Each bar is a list of beat groups; each group is a list of 8th-note slots.
-  In x/4 measures a group with 3 slots is a triplet.
+- `sixteenths`: `true` splits every 8th in two (one bar only, counted "1 e + a",
+  or "1 + 2 + 3 +" in 6/8 and 7/8).
+- Each bar is a list of beat groups; each group is a list of slots
+  (8ths, or 16ths when `sixteenths` is on). In x/4 measures a group with 3 slots
+  is a triplet.
 - Instruments: `C` crash, `R` ride, `H` open hi-hat, `[H]` closed hi-hat,
   `T` tom, `F` floor tom, `S` snare, `K` kick.
 - `K>` = accent, `(S)` = ghost note.
