@@ -37,7 +37,8 @@ when Android asks.
 ## How save / load work in the app
 - **Floppy**: saves the beat as a `.json` file in your beats folder (you pick the
   folder the first time you save). An untitled beat asks for a name first.
-  Saving again with the same name overwrites that file.
+  Saving a beat you loaded from the folder overwrites its file; after renaming
+  it, it is saved as a new file.
 - **Folder**: lists exactly the `.json` files in the beats folder. Tap one to load it,
   × twice to delete the file. "open .json" opens any beat file from elsewhere,
   "folder" switches to another beats folder.
@@ -46,8 +47,6 @@ when Android asks.
 - Playback keeps going with the app in the background or the screen off
   (a small "playing" notification shows while it plays).
 - Back button closes dialogs first, then exits.
-- Setup ("4/4" pad) has a **flash sync** nudge in case the blinking tiles and the
-  sound drift apart on your speakers or headphones.
 
 ## Beat file format
 ```json

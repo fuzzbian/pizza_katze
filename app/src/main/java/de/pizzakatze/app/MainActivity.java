@@ -30,6 +30,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Locale;
 
 /**
  * pizza_katze: the whole app is assets/www/index.html in a full-screen WebView.
@@ -116,9 +118,13 @@ public class MainActivity extends Activity {
         return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
     }
 
-    /** .json files directly in the folder: {uri, file} */
+    /**
+     * .json files directly in the folder: {uri, file}.
+     * Each file name only once: some folders (e.g. Downloads) report the same file twice.
+     */
     private JSONArray children(Uri tree, boolean withText) throws Exception {
         JSONArray out = new JSONArray();
+        HashSet<String> seen = new HashSet<>();
         Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
         try (Cursor c = getContentResolver().query(kids,
                 new String[]{Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE},
@@ -127,7 +133,8 @@ public class MainActivity extends Activity {
             while (c.moveToNext()) {
                 String id = c.getString(0), name = c.getString(1), mime = c.getString(2);
                 if (name == null || Document.MIME_TYPE_DIR.equals(mime)) continue;
-                if (!name.toLowerCase().endsWith(".json")) continue;
+                String key = name.toLowerCase(Locale.ROOT);
+                if (!key.endsWith(".json") || !seen.add(key)) continue;
                 Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, id);
                 JSONObject o = new JSONObject();
                 o.put("uri", doc.toString());
@@ -208,13 +215,14 @@ public class MainActivity extends Activity {
                 JSONArray kids = children(tree, false);
                 for (int i = 0; i < kids.length(); i++) {
                     JSONObject k = kids.getJSONObject(i);
-                    if (filename.equals(k.getString("file"))) {
+                    if (filename.equalsIgnoreCase(k.getString("file"))) {
                         target = Uri.parse(k.getString("uri"));
                         break;
                     }
                 }
                 if (target == null) {
-                    target = DocumentsContract.createDocument(cr, folderDoc(tree), "application/json", filename);
+                    // octet-stream: the folder keeps the name exactly as given (no extra extension)
+                    target = DocumentsContract.createDocument(cr, folderDoc(tree), "application/octet-stream", filename);
                 }
                 if (target == null) return "error";
                 try (OutputStream out = cr.openOutputStream(target, "wt")) {

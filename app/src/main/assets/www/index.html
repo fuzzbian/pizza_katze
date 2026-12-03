@@ -101,8 +101,6 @@ svg{display:block;shape-rendering:crispEdges}
 .box.sm{width:min(460px,100%)}
 .msg{margin:4px 2px 6px;font-size:24px;line-height:1.1;text-align:center}
 .nin{display:block;width:calc(100% - 6px);margin:10px 3px 4px;height:46px;background:#0c0804;border:0;color:var(--ink);font:26px "VT323",monospace;padding:0 10px}
-.sync{align-items:center}.sync span{color:var(--dim);font-size:20px}.sync .btn{flex:none;width:48px;font-size:26px}
-.sync b{font-weight:400;font-size:24px;min-width:72px;text-align:center;color:var(--cy)}.sync small{flex:1 1 140px;color:var(--dim);font-size:16px;line-height:1}
 #toast{position:fixed;left:50%;top:6px;transform:translateX(-50%);background:var(--cy);color:#140c04;padding:2px 10px;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:94%;text-align:center}
 #toast.show{opacity:1}
 @container (max-width:560px){.top h1{display:none}.opts{gap:3px}.op small{font-size:13px}.btn{padding:4px 8px}.box h2{font-size:9px}.row .btn{font-size:18px}.mtr small{font-size:13px}}
@@ -142,7 +140,6 @@ svg{display:block;shape-rendering:crispEdges}
   <div class="bh"><h2 id="mh">SETUP</h2><button class="btn pri px" id="mclose">done</button></div>
   <div class="mtr" id="mtr"></div>
   <div class="row"><button class="btn px tg" data-bars="1">1 bar</button><button class="btn px tg" data-bars="2">2 bars</button><button class="btn px" id="copyb">copy bar 1 → 2</button></div>
-  <div class="row sync"><span>flash sync</span><button class="btn px" id="sdn" aria-label="Flash earlier">−</button><b id="sval">0 ms</b><button class="btn px" id="sup" aria-label="Flash later">+</button><small>+ if the tiles still blink before you hear the sound</small></div>
  </div>
 </div>
 
@@ -241,9 +238,10 @@ const DEMO={name:'rock + fill',bpm:96,meter:'4/4',bars:2,
  bar1:[[['C>','K'],['[H]']],[['[H]','S'],['[H]','(S)']],[['[H]','K'],['[H]','K']],[['[H]','S'],['[H]']]],
  bar2:[[['R','K'],['R']],[['R','S'],['R']],[['R','K'],['R','K']],[['S>'],['T'],['F','K']]]};
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let beat,dirty=false;try{const c=store.get('pk.cur');beat=parse(c);dirty=!!(c&&c.dirty)}catch(e){beat=parse(DEMO)}
+let beat,dirty=false,src=null;try{const c=store.get('pk.cur');beat=parse(c);dirty=!!(c&&c.dirty);src=c&&c.src||null}catch(e){beat=parse(DEMO)}
 /* persist = remember the current beat on this device; changed = an edit that isn't saved to a file yet */
-const persist=()=>store.set('pk.cur',Object.assign(toObj(),{dirty}));
+/* src = the file in the beats folder this beat was loaded from / saved to, and the name it had there */
+const persist=()=>store.set('pk.cur',Object.assign(toObj(),{dirty,src}));
 const changed=()=>{dirty=true;persist()};
 
 /* ---------- grid ---------- */
@@ -302,7 +300,7 @@ function hit(id,t,v){if(!bufs[id]||!ctx)return;const s=ctx.createBufferSource(),
    a tiny worker ticks the scheduler: page timers get slowed down when the app is in the background
    or the screen is off, worker ticks don't. sounds are queued further ahead while hidden. */
 const native=(fn,...a)=>{try{if(window.Android&&window.Android[fn])return window.Android[fn](...a)}catch(e){}return undefined};
-let playing=false,cur=0,nextT=0,timer=null,queue=[],lit=null,syncMs=+(store.get('pk.sync')||0)||0;
+let playing=false,cur=0,nextT=0,timer=null,queue=[],lit=null;
 function slots(){const out=[],ms=METERS[beat.meter];
  for(let b=0;b<beat.bars;b++)beat.m[b].forEach((gr,g)=>{const dur=60/beat.bpm*ms[g]/2/gr.length;gr.forEach((s,k)=>out.push({b,g,k,dur,s}))});return out}
 function sched(){if(!playing||!ctx)return;const L=slots(),ahead=document.hidden?1.5:.12;
@@ -317,7 +315,7 @@ const ticking=on=>{if(worker)worker.postMessage(on?25:0);else{clearInterval(time
 function heard(){try{const ts=ctx.getOutputTimestamp&&ctx.getOutputTimestamp();
   if(ts&&ts.contextTime>0&&ts.performanceTime>0)return ts.contextTime+(performance.now()-ts.performanceTime)/1000}catch(e){}
  return ctx.currentTime-(ctx.outputLatency||ctx.baseLatency||0)}
-function frame(){if(!playing)return;const now=heard()-syncMs/1000;let k=null;while(queue.length&&queue[0].t<=now)k=queue.shift().key;if(k)flash(k);requestAnimationFrame(frame)}
+function frame(){if(!playing)return;const now=heard();let k=null;while(queue.length&&queue[0].t<=now)k=queue.shift().key;if(k)flash(k);requestAnimationFrame(frame)}
 function unlight(){if(lit)lit.classList.remove('on','hit');lit=null}
 function flash(key){unlight();const t=tileMap[key];if(!t)return;void t.offsetWidth;t.classList.add('on','hit');lit=t}
 function play(){if(playing)return;if(!audio())return toast('no audio in this browser');playing=true;cur=0;queue=[];nextT=ctx.currentTime+.08;sched();ticking(true);
@@ -375,7 +373,7 @@ document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.
 $('#mtr').innerHTML=Object.keys(METERS).map(m=>`<button class="btn px tg" data-m="${m}"><b>${m}</b><small>${MDESC[m]}</small></button>`).join('');
 function drawMeas(){document.querySelectorAll('#mtr [data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===beat.meter));
  document.querySelectorAll('[data-bars]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bars===beat.bars))}
-$('#meas').onclick=()=>{drawMeas();drawSync();$('#measov').classList.add('open');$('#mclose').focus()};
+$('#meas').onclick=()=>{drawMeas();$('#measov').classList.add('open');$('#mclose').focus()};
 $('#mtr').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||b.dataset.m===beat.meter)return;const m=b.dataset.m,ms=METERS[m];
  // keep the notes in order, 8th by 8th; what doesn't fit is dropped
  beat.m=beat.m.map(bar=>{const flat=bar.flat();let i=0;return ms.map(e=>Array.from({length:e},()=>i<flat.length?flat[i++]:[]))});
@@ -408,13 +406,14 @@ const fileFor=n=>(n.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').trim()||'beat').sl
 const untitled=()=>!beat.name.trim()||beat.name.trim().toLowerCase()==='untitled';
 async function saveBeat(){
  if(untitled()){const n=await askName();if(!n)return false;beat.name=n;$('#name').value=n;persist()}
- const file=fileFor(beat.name),json=toJSON();
+ // same name as the file it came from: overwrite that file; renamed or new: its own file
+ const file=src&&src.name===beat.name?src.file:fileFor(beat.name),json=toJSON();
  if(NATIVE){let r=native('writeBeat',file,json);
   if(r==='nofolder'){toast('pick a folder for your beats');if(!await pickFolder()){toast('not saved · no folder picked');return false}r=native('writeBeat',file,json)}
   if(r!=='ok'){toast('could not save the file');return false}}
  else{if(dl){try{await dl.save({filename:file,data:json})}catch(e){toast(e&&e.code==='declined'?'not saved':'file save not available here');return false}}
   const L=lib();L[beat.name]=toObj();store.set('pk.lib',L)}
- dirty=false;persist();toast(`saved "${beat.name}"`);return true}
+ src=NATIVE?{file,name:beat.name}:null;dirty=false;persist();toast(`saved "${beat.name}"`);return true}
 $('#save').onclick=()=>{saveBeat()};
 /* before replacing the current beat: offer to save unsaved changes */
 async function leaveOk(){if(!dirty)return true;
@@ -423,6 +422,7 @@ async function leaveOk(){if(!dirty)return true;
 const nm=x=>String(x.o&&x.o.name||x.file.replace(/\.json$/i,''));
 function beatsList(){
  if(NATIVE){const s=native('listBeats');if(!s||s==='null')return null;let a=[];try{a=JSON.parse(s)}catch(e){}
+  const seen=new Set();a=a.filter(f=>{const k=String(f.file).toLowerCase();if(seen.has(k))return false;seen.add(k);return true});
   return a.map(f=>{let o=null;try{o=JSON.parse(f.text)}catch(e){}return{key:f.uri,file:f.file,o}})}
  return Object.entries(lib()).map(([k,o])=>({key:k,file:k,o}))}
 let listed=[],armed=-1;
@@ -434,14 +434,15 @@ function drawLib(){const L=beatsList();armed=-1;$('#fold').hidden=!NATIVE;$('#fn
   return `<li><button class="ld" data-i="${i}">${esc(nm(x))} <small>${ok?`${clampBpm(o.bpm)} bpm · ${m} · ${n} bar${n>1?'s':''}`:"can't read this file"}</small></button><button class="x" data-del="${i}" aria-label="Delete ${esc(nm(x))}">×</button></li>`}).join('')
   :'<li class="empty">no saved beats yet · tap the floppy to save one</li>'}
 $('#load').onclick=()=>{drawLib();$('#libov').classList.add('open');$('#lclose').focus()};
-function use(b,msg){stop();beat=b;dirty=false;drawAll();persist();closeOv();toast(msg||`loaded "${beat.name}"`)}
+function use(b,msg,from){stop();beat=b;dirty=false;src=from||null;drawAll();persist();closeOv();toast(msg||`loaded "${beat.name}"`)}
 $('#lib').onclick=async e=>{const ld=e.target.closest('[data-i]'),del=e.target.closest('[data-del]');
  if(del){const i=+del.dataset.del,x=listed[i];
   if(armed!==i){drawLib();armed=i;const d=$(`#lib [data-del="${i}"]`);d.textContent='delete?';d.classList.add('arm');return}
   if(NATIVE){if(native('deleteBeat',x.key)!=='ok'){toast('could not delete the file');return}}else{const L=lib();delete L[x.key];store.set('pk.lib',L)}
+  if(src&&src.file.toLowerCase()===String(x.file).toLowerCase()){src=null;dirty=true;persist()}
   toast(`deleted "${nm(x)}"`);drawLib();return}
  if(ld){const x=listed[+ld.dataset.i];let b;try{b=parse(x.o)}catch(err){return toast('that beat looks broken')}
-  if(await leaveOk())use(b)}};
+  if(await leaveOk())use(b,null,NATIVE?{file:x.file,name:b.name}:null)}};
 $('#open').onclick=async()=>{if(await leaveOk())$('#file').click()};
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{use(parse(JSON.parse(await f.text())))}catch(x){toast('not a pizza_katze beat file')}};
@@ -450,10 +451,6 @@ $('#new').onclick=async()=>{if(await leaveOk())use({name:'untitled',bpm:beat.bpm
 $('#fold').onclick=async()=>{if(await pickFolder())toast('beats folder set');drawLib()};
 $('#lclose').onclick=closeOv;
 
-/* flash sync: extra delay for the blinking, for speakers or headphones that report their delay wrong */
-const drawSync=()=>{$('#sval').textContent=(syncMs>0?'+':'')+syncMs+' ms'};
-const setSync=v=>{syncMs=Math.max(-200,Math.min(400,v));store.set('pk.sync',syncMs);drawSync()};
-$('#sdn').onclick=()=>setSync(syncMs-10);$('#sup').onclick=()=>setSync(syncMs+10);
 
 /* back button / escape: close the topmost thing */
 function backOne(){if(askDone){askDone('cancel');return true}if(nameDone){nameDone(null);return true}
