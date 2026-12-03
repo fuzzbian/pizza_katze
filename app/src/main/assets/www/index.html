@@ -94,6 +94,15 @@ svg{display:block;shape-rendering:crispEdges}
 .lib small{color:var(--dim);font-size:18px}
 .lib .x{width:44px;height:44px;color:var(--dim);font-size:24px}.lib .x:hover{color:var(--K)}
 .empty{color:var(--dim);padding:8px 0}
+.lib .x{width:auto;min-width:44px;padding:0 6px}.lib .x.arm{color:var(--K)}
+.fl{margin:0 0 4px;color:var(--dim);font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn[hidden],.fl[hidden]{display:none}
+.ov.dlg{z-index:7}
+.box.sm{width:min(460px,100%)}
+.msg{margin:4px 2px 6px;font-size:24px;line-height:1.1;text-align:center}
+.nin{display:block;width:calc(100% - 6px);margin:10px 3px 4px;height:46px;background:#0c0804;border:0;color:var(--ink);font:26px "VT323",monospace;padding:0 10px}
+.sync{align-items:center}.sync span{color:var(--dim);font-size:20px}.sync .btn{flex:none;width:48px;font-size:26px}
+.sync b{font-weight:400;font-size:24px;min-width:72px;text-align:center;color:var(--cy)}.sync small{flex:1 1 140px;color:var(--dim);font-size:16px;line-height:1}
 #toast{position:fixed;left:50%;top:6px;transform:translateX(-50%);background:var(--cy);color:#140c04;padding:2px 10px;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:94%;text-align:center}
 #toast.show{opacity:1}
 @container (max-width:560px){.top h1{display:none}.opts{gap:3px}.op small{font-size:13px}.btn{padding:4px 8px}.box h2{font-size:9px}.row .btn{font-size:18px}.mtr small{font-size:13px}}
@@ -130,19 +139,31 @@ svg{display:block;shape-rendering:crispEdges}
 
 <div class="ov" id="measov" role="dialog" aria-modal="true" aria-labelledby="mh">
  <div class="box px">
-  <div class="bh"><h2 id="mh">BAR SETUP</h2><button class="btn pri px" id="mclose">done</button></div>
+  <div class="bh"><h2 id="mh">SETUP</h2><button class="btn pri px" id="mclose">done</button></div>
   <div class="mtr" id="mtr"></div>
   <div class="row"><button class="btn px tg" data-bars="1">1 bar</button><button class="btn px tg" data-bars="2">2 bars</button><button class="btn px" id="copyb">copy bar 1 → 2</button></div>
+  <div class="row sync"><span>flash sync</span><button class="btn px" id="sdn" aria-label="Flash earlier">−</button><b id="sval">0 ms</b><button class="btn px" id="sup" aria-label="Flash later">+</button><small>+ if the tiles still blink before you hear the sound</small></div>
  </div>
 </div>
 
 <div class="ov" id="libov" role="dialog" aria-modal="true" aria-labelledby="lh">
  <div class="box px">
   <div class="bh"><h2 id="lh">LOAD BEAT</h2><button class="btn pri px" id="lclose">close</button></div>
+  <p class="fl" id="fname" hidden></p>
   <ul class="lib" id="lib"></ul>
-  <div class="row"><button class="btn px" id="open">open .json</button><button class="btn px" id="copy">copy json</button><button class="btn px" id="new">new beat</button></div>
+  <div class="row"><button class="btn px" id="open">open .json</button><button class="btn px" id="copy">copy json</button><button class="btn px" id="new">new beat</button><button class="btn px" id="fold" hidden>folder</button></div>
   <input type="file" id="file" accept=".json,application/json" hidden>
  </div>
+</div>
+<div class="ov dlg" id="askov" role="alertdialog" aria-modal="true" aria-labelledby="askm">
+ <div class="box px sm"><p class="msg" id="askm"></p><div class="row" id="askb"></div></div>
+</div>
+
+<div class="ov dlg" id="nameov" role="dialog" aria-modal="true" aria-labelledby="nh">
+ <form class="box px sm" id="nform"><h2 id="nh">NAME THIS BEAT</h2>
+  <input id="nin" class="nin px" maxlength="40" autocomplete="off" enterkeyhint="done" aria-label="Beat name">
+  <div class="row"><button type="button" class="btn px" id="ncancel">cancel</button><button type="submit" class="btn pri px">save</button></div>
+ </form>
 </div>
 <div id="toast" role="status"></div>
 </div>
@@ -220,8 +241,10 @@ const DEMO={name:'rock + fill',bpm:96,meter:'4/4',bars:2,
  bar1:[[['C>','K'],['[H]']],[['[H]','S'],['[H]','(S)']],[['[H]','K'],['[H]','K']],[['[H]','S'],['[H]']]],
  bar2:[[['R','K'],['R']],[['R','S'],['R']],[['R','K'],['R','K']],[['S>'],['T'],['F','K']]]};
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let beat;try{beat=parse(store.get('pk.cur'))}catch(e){beat=parse(DEMO)}
-const persist=()=>store.set('pk.cur',toObj());
+let beat,dirty=false;try{const c=store.get('pk.cur');beat=parse(c);dirty=!!(c&&c.dirty)}catch(e){beat=parse(DEMO)}
+/* persist = remember the current beat on this device; changed = an edit that isn't saved to a file yet */
+const persist=()=>store.set('pk.cur',Object.assign(toObj(),{dirty}));
+const changed=()=>{dirty=true;persist()};
 
 /* ---------- grid ---------- */
 const grid=$('#grid');let tileMap={};
@@ -248,8 +271,10 @@ drawAll();
 const bufs={};let ctx=null,master=null;
 async function renderKit(){
  const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!OAC)return;
- const make=async(dur,fn)=>{const o=new OAC(1,Math.ceil(SR*dur),SR);fn(o);const b=await o.startRendering();
-  const d=b.getChannelData(0),L=20;let h=0;for(let i=0;i<d.length;i++){if(i%2===0)h=Math.round(d[i]*L)/L;d[i]=h}return b};
+ /* soft = lighter crushing for cymbals (the hard crush is what made them harsh) */
+ const make=async(dur,fn,soft)=>{const o=new OAC(1,Math.ceil(SR*dur),SR);fn(o);const b=await o.startRendering();
+  const d=b.getChannelData(0),L=soft?64:20;let h=0;for(let i=0;i<d.length;i++){if(soft||i%2===0)h=Math.round(d[i]*L)/L;d[i]=h}return b};
+ const envA=(o,pk,att,dec)=>{const g=o.createGain();g.gain.setValueAtTime(0,0);g.gain.linearRampToValueAtTime(pk,att);g.gain.exponentialRampToValueAtTime(.001,dec);g.connect(o.destination);return g};
  const env=(o,pk,dec)=>{const g=o.createGain();g.gain.setValueAtTime(pk,0);g.gain.exponentialRampToValueAtTime(.001,dec);g.connect(o.destination);return g};
  const noise=(o,dur)=>{const b=o.createBuffer(1,Math.ceil(SR*dur),SR),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=o.createBufferSource();s.buffer=b;s.start();return s};
  const filt=(o,type,f)=>{const n=o.createBiquadFilter();n.type=type;n.frequency.value=f;return n};
@@ -258,12 +283,14 @@ async function renderKit(){
  bufs.S=await make(.25,o=>{const h=filt(o,'highpass',1300);noise(o,.25).connect(h);h.connect(env(o,.75,.2));sweep(o,'triangle',210,150,.08,env(o,.55,.12))});
  bufs['[H]']=await make(.08,o=>{const h=filt(o,'highpass',6500);noise(o,.08).connect(h);h.connect(env(o,.5,.055))});
  bufs.H=await make(.4,o=>{const h=filt(o,'highpass',6000);noise(o,.4).connect(h);h.connect(env(o,.42,.36))});
- bufs.C=await make(1.4,o=>{const h=filt(o,'highpass',3200);noise(o,1.4).connect(h);h.connect(env(o,.5,1.35))});
+ bufs.C=await make(1.9,o=>{const h=filt(o,'highpass',1600),l=filt(o,'lowpass',6500);noise(o,1.9).connect(h);h.connect(l);l.connect(envA(o,.34,.006,1.85));
+  const b=filt(o,'bandpass',4200);b.Q.value=.8;noise(o,.6).connect(b);b.connect(envA(o,.1,.004,.5))},true);
  bufs.T=await make(.4,o=>{sweep(o,'sine',210,95,.25,env(o,.85,.38));const b=filt(o,'bandpass',400);noise(o,.05).connect(b);b.connect(env(o,.15,.04))});
  bufs.F=await make(.6,o=>{sweep(o,'sine',125,55,.32,env(o,.95,.55));const b=filt(o,'bandpass',260);noise(o,.06).connect(b);b.connect(env(o,.18,.05))});
- bufs.R=await make(1.2,o=>{const hp=filt(o,'highpass',2800);hp.connect(env(o,.22,1.1));
-  [1,1.483,1.932,2.546,2.63,3.897].forEach(r=>{const s=o.createOscillator();s.type='square';s.frequency.value=420*r;s.connect(hp);s.start()});
-  const n=filt(o,'highpass',7000);noise(o,.5).connect(n);n.connect(env(o,.12,.45))});
+ bufs.R=await make(1.4,o=>{const g=envA(o,.08,.002,1.3);
+  [1,1.483,1.932,2.546,2.63].forEach(r=>{const s=o.createOscillator();s.type='sine';s.frequency.value=560*r;s.connect(g);s.start()});
+  const b=filt(o,'bandpass',5200);b.Q.value=.9;noise(o,.9).connect(b);b.connect(envA(o,.15,.003,.8));
+  const p=o.createOscillator();p.type='triangle';p.frequency.value=2350;p.connect(envA(o,.05,.001,.25));p.start()},true);
 }
 renderKit().catch(()=>{});
 function audio(){if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;ctx=new AC();master=ctx.createGain();master.gain.value=.55;master.connect(ctx.destination)}
@@ -271,20 +298,33 @@ function audio(){if(!ctx){const AC=window.AudioContext||window.webkitAudioContex
 function hit(id,t,v){if(!bufs[id]||!ctx)return;const s=ctx.createBufferSource(),g=ctx.createGain();
  s.buffer=bufs[id];g.gain.value=v>0?1.3:v<0?.3:.8;s.connect(g);g.connect(master);s.start(t)}
 
-/* ---------- transport ---------- */
-let playing=false,cur=0,nextT=0,timer=null,queue=[],lit=null;
+/* ---------- transport ----------
+   a tiny worker ticks the scheduler: page timers get slowed down when the app is in the background
+   or the screen is off, worker ticks don't. sounds are queued further ahead while hidden. */
+const native=(fn,...a)=>{try{if(window.Android&&window.Android[fn])return window.Android[fn](...a)}catch(e){}return undefined};
+let playing=false,cur=0,nextT=0,timer=null,queue=[],lit=null,syncMs=+(store.get('pk.sync')||0)||0;
 function slots(){const out=[],ms=METERS[beat.meter];
  for(let b=0;b<beat.bars;b++)beat.m[b].forEach((gr,g)=>{const dur=60/beat.bpm*ms[g]/2/gr.length;gr.forEach((s,k)=>out.push({b,g,k,dur,s}))});return out}
-function sched(){const L=slots();while(nextT<ctx.currentTime+.12){if(cur>=L.length)cur=0;const x=L[cur];
- x.s.forEach(n=>hit(n.id,nextT,n.v));queue.push({key:`${x.b}-${x.g}-${x.k}`,t:nextT});nextT+=x.dur;cur=(cur+1)%L.length}}
-function frame(){if(!playing)return;const now=ctx.currentTime;let k=null;while(queue.length&&queue[0].t<=now)k=queue.shift().key;if(k)flash(k);requestAnimationFrame(frame)}
+function sched(){if(!playing||!ctx)return;const L=slots(),ahead=document.hidden?1.5:.12;
+ while(nextT<ctx.currentTime+ahead){if(cur>=L.length)cur=0;const x=L[cur];
+  x.s.forEach(n=>hit(n.id,nextT,n.v));queue.push({key:`${x.b}-${x.g}-${x.k}`,t:nextT});nextT+=x.dur;cur=(cur+1)%L.length}
+ if(queue.length>64)queue.splice(0,queue.length-64)}
+let worker=null;
+try{worker=new Worker(URL.createObjectURL(new Blob(['let t=0;onmessage=e=>{clearInterval(t);if(e.data)t=setInterval(()=>postMessage(0),e.data)}'],{type:'text/javascript'})));worker.onmessage=()=>sched()}catch(e){worker=null}
+const ticking=on=>{if(worker)worker.postMessage(on?25:0);else{clearInterval(timer);if(on)timer=setInterval(sched,25)}};
+/* the audio clock time that is coming out of the speaker right now (sounds leave the speaker
+   a little after they are scheduled; lighting tiles on the plain clock made them flash early) */
+function heard(){try{const ts=ctx.getOutputTimestamp&&ctx.getOutputTimestamp();
+  if(ts&&ts.contextTime>0&&ts.performanceTime>0)return ts.contextTime+(performance.now()-ts.performanceTime)/1000}catch(e){}
+ return ctx.currentTime-(ctx.outputLatency||ctx.baseLatency||0)}
+function frame(){if(!playing)return;const now=heard()-syncMs/1000;let k=null;while(queue.length&&queue[0].t<=now)k=queue.shift().key;if(k)flash(k);requestAnimationFrame(frame)}
 function unlight(){if(lit)lit.classList.remove('on','hit');lit=null}
 function flash(key){unlight();const t=tileMap[key];if(!t)return;void t.offsetWidth;t.classList.add('on','hit');lit=t}
-function play(){if(playing)return;if(!audio())return toast('no audio in this browser');playing=true;cur=0;queue=[];nextT=ctx.currentTime+.06;sched();timer=setInterval(sched,25);
- requestAnimationFrame(frame);setPlayIcon(true);$('#app').classList.add('playing')}
-function stop(){playing=false;clearInterval(timer);queue=[];unlight();setPlayIcon(false);$('#app').classList.remove('playing')}
+function play(){if(playing)return;if(!audio())return toast('no audio in this browser');playing=true;cur=0;queue=[];nextT=ctx.currentTime+.08;sched();ticking(true);
+ requestAnimationFrame(frame);setPlayIcon(true);$('#app').classList.add('playing');native('setPlaying',true)}
+function stop(){const was=playing;playing=false;ticking(false);queue=[];unlight();setPlayIcon(false);$('#app').classList.remove('playing');if(was)native('setPlaying',false)}
 $('#play').onclick=play;$('#stop').onclick=stop;
-const setBpm=v=>{beat.bpm=clampBpm(v);$('#bpm').value=beat.bpm;persist()};
+const setBpm=v=>{beat.bpm=clampBpm(v);$('#bpm').value=beat.bpm;changed()};
 $('#bpm').onchange=e=>setBpm(e.target.value);
 /* tap = ±1, hold = repeat, keep holding = jump in 5s */
 function holdable(el,dir){let t1=null,held=false;
@@ -296,7 +336,7 @@ function holdable(el,dir){let t1=null,held=false;
  el.addEventListener('click',()=>{if(held){held=false;return}nudge(false)});
  el.addEventListener('contextmenu',e=>e.preventDefault())}
 holdable($('#bdn'),-1);holdable($('#bup'),1);
-$('#name').oninput=e=>{beat.name=e.target.value;persist()};
+$('#name').oninput=e=>{beat.name=e.target.value;changed()};
 
 /* ---------- count picker ---------- */
 const P={b:0,g:0,k:0};let mode=0;const pick=$('#pick');
@@ -311,71 +351,118 @@ function drawPick(){const gr=beat.m[P.b][P.g],st=slot();
  document.querySelectorAll('#dyn [data-v]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===mode));
  const tri=$('#tri');tri.hidden=!simple(beat.meter);tri.setAttribute('aria-pressed',gr.length===3)}
 function openPick(b,g,k){Object.assign(P,{b,g,k});mode=0;drawPick();pick.classList.add('open');pick.querySelector('.op').focus()}
-const closeOv=()=>{const was=document.querySelector('.ov.open');document.querySelectorAll('.ov').forEach(o=>o.classList.remove('open'));
+const closeOv=()=>{const was=document.querySelector('.ov.open:not(.dlg)');document.querySelectorAll('.ov:not(.dlg)').forEach(o=>o.classList.remove('open'));
  if(was===pick){const t=tileMap[`${P.b}-${P.g}-${P.k}`];t&&t.focus()}};
 grid.onclick=e=>{const t=e.target.closest('.t');if(t)openPick(+t.dataset.b,+t.dataset.g,+t.dataset.k)};
 $('#opts').onclick=e=>{const b=e.target.closest('.op');if(!b)return;const id=b.dataset.id,st=slot(),ex=st.find(n=>n.id===id);
  if(ex&&ex.v===mode)st.splice(st.indexOf(ex),1);
  else{if(ex)ex.v=mode;else{if(id==='H'||id==='[H]'){const o=st.findIndex(n=>n.id===(id==='H'?'[H]':'H'));if(o>=0)st.splice(o,1)}st.push({id,v:mode})}
   if(audio())hit(id,ctx.currentTime,mode)}
- drawTile(P.b,P.g,P.k);drawPick();persist()};
+ drawTile(P.b,P.g,P.k);drawPick();changed()};
 $('#dyn').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;mode=+b.dataset.v;drawPick()};
 $('#tri').onclick=()=>{const gr=beat.m[P.b][P.g];
  if(gr.length===2){beat.m[P.b][P.g]=[gr[0],[],gr[1]];if(P.k===1)P.k=2}
  else{const mg=clone(gr[2]);gr[1].forEach(n=>{if(!mg.some(x=>x.id===n.id))mg.push(n)});beat.m[P.b][P.g]=[gr[0],mg];P.k=Math.min(P.k,1)}
- buildGrid();drawPick();persist()};
+ buildGrid();drawPick();changed()};
 function step(d){const L=slots(),i=L.findIndex(x=>x.b===P.b&&x.g===P.g&&x.k===P.k),x=L[(i+d+L.length)%L.length];Object.assign(P,{b:x.b,g:x.g,k:x.k});drawPick()}
 $('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
-$('#clr').onclick=()=>{beat.m[P.b][P.g][P.k]=[];drawTile(P.b,P.g,P.k);drawPick();persist()};
+$('#clr').onclick=()=>{beat.m[P.b][P.g][P.k]=[];drawTile(P.b,P.g,P.k);drawPick();changed()};
 $('#done').onclick=closeOv;
-document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)closeOv()}));
+document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target!==o)return;
+ if(o.id==='askov')askDone&&askDone('cancel');else if(o.id==='nameov')nameDone&&nameDone(null);else closeOv()}));
 
 /* ---------- bar setup ---------- */
 $('#mtr').innerHTML=Object.keys(METERS).map(m=>`<button class="btn px tg" data-m="${m}"><b>${m}</b><small>${MDESC[m]}</small></button>`).join('');
 function drawMeas(){document.querySelectorAll('#mtr [data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===beat.meter));
  document.querySelectorAll('[data-bars]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bars===beat.bars))}
-$('#meas').onclick=()=>{drawMeas();$('#measov').classList.add('open');$('#mclose').focus()};
+$('#meas').onclick=()=>{drawMeas();drawSync();$('#measov').classList.add('open');$('#mclose').focus()};
 $('#mtr').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||b.dataset.m===beat.meter)return;const m=b.dataset.m,ms=METERS[m];
  // keep the notes in order, 8th by 8th; what doesn't fit is dropped
  beat.m=beat.m.map(bar=>{const flat=bar.flat();let i=0;return ms.map(e=>Array.from({length:e},()=>i<flat.length?flat[i++]:[]))});
- beat.meter=m;buildGrid();drawMeas();persist()};
-document.querySelectorAll('[data-bars]').forEach(b=>b.onclick=()=>{beat.bars=+b.dataset.bars;buildGrid();drawMeas();persist()});
-$('#copyb').onclick=()=>{beat.m[1]=clone(beat.m[0]);beat.bars=2;buildGrid();drawMeas();persist();toast('bar 1 copied to bar 2')};
+ beat.meter=m;buildGrid();drawMeas();changed()};
+document.querySelectorAll('[data-bars]').forEach(b=>b.onclick=()=>{beat.bars=+b.dataset.bars;buildGrid();drawMeas();changed()});
+$('#copyb').onclick=()=>{beat.m[1]=clone(beat.m[0]);beat.bars=2;buildGrid();drawMeas();changed();toast('bar 1 copied to bar 2')};
 $('#mclose').onclick=closeOv;
 
-/* ---------- save / load ---------- */
-let dl=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(n=>{dl=n}).catch(()=>{})}catch(e){}
+/* ---------- small dialogs: ask a question, ask for a name ---------- */
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600)}
+let askDone=null,nameDone=null;
+function ask(msg,choices){return new Promise(res=>{$('#askm').textContent=msg;
+ $('#askb').innerHTML=choices.map((c,i)=>`<button class="btn px${i===0?' pri':''}" data-a="${c}">${c}</button>`).join('');
+ askDone=v=>{$('#askov').classList.remove('open');askDone=null;res(v)};$('#askov').classList.add('open');$('#askb button').focus()})}
+$('#askb').onclick=e=>{const b=e.target.closest('[data-a]');if(b&&askDone)askDone(b.dataset.a)};
+function askName(){return new Promise(res=>{const i=$('#nin');i.value='';
+ nameDone=v=>{$('#nameov').classList.remove('open');nameDone=null;res(v)};$('#nameov').classList.add('open');i.focus()})}
+$('#nform').onsubmit=e=>{e.preventDefault();const v=$('#nin').value.trim().slice(0,40);if(!v||v.toLowerCase()==='untitled'){$('#nin').focus();return}nameDone&&nameDone(v)};
+$('#ncancel').onclick=()=>nameDone&&nameDone(null);
+
+/* ---------- save / load ----------
+   app: beats are .json files in one folder you pick; the list shows exactly the files in it.
+   browser: the file is offered as a download and the list keeps the beats you saved. */
+const NATIVE=!!(window.Android&&window.Android.writeBeat);
+let dl=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(n=>{dl=n}).catch(()=>{})}catch(e){}
 const lib=()=>store.get('pk.lib')||{};
-const fname=()=>'pizza_katze_'+((beat.name||'beat').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'beat')+'.json';
-$('#save').onclick=async()=>{if(!beat.name.trim()){beat.name='untitled';$('#name').value='untitled'}
- const L=lib();L[beat.name]=toObj();store.set('pk.lib',L);persist();
- if(window.Android&&window.Android.saveFile){try{window.Android.saveFile(fname(),toJSON());return}catch(x){}}
- if(!dl)return toast(`"${beat.name}" saved to the beat library`);
- try{await dl.save({filename:fname(),data:toJSON()});toast('saved to file')}
- catch(e){toast(e&&e.code==='declined'?'file skipped · kept in library':'kept in library · file save not available here')}};
-function drawLib(){const L=lib(),ks=Object.keys(L).sort();
- $('#lib').innerHTML=ks.length?ks.map(k=>{const o=L[k]||{},m=METERS[o.meter]?o.meter:'4/4',n=o.bars===1?1:2;
-  return `<li><button class="ld" data-k="${esc(k)}">${esc(k)} <small>${clampBpm(o.bpm)} bpm · ${m} · ${n} bar${n>1?'s':''}</small></button><button class="x" data-del="${esc(k)}" aria-label="Delete ${esc(k)}">×</button></li>`}).join('')
+let folderDone=null;window.pkFolder=ok=>{const f=folderDone;folderDone=null;f&&f(!!ok)};
+const pickFolder=()=>new Promise(r=>{folderDone=r;native('pickFolder')});
+const fileFor=n=>(n.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').trim()||'beat').slice(0,60)+'.json';
+const untitled=()=>!beat.name.trim()||beat.name.trim().toLowerCase()==='untitled';
+async function saveBeat(){
+ if(untitled()){const n=await askName();if(!n)return false;beat.name=n;$('#name').value=n;persist()}
+ const file=fileFor(beat.name),json=toJSON();
+ if(NATIVE){let r=native('writeBeat',file,json);
+  if(r==='nofolder'){toast('pick a folder for your beats');if(!await pickFolder()){toast('not saved · no folder picked');return false}r=native('writeBeat',file,json)}
+  if(r!=='ok'){toast('could not save the file');return false}}
+ else{if(dl){try{await dl.save({filename:file,data:json})}catch(e){toast(e&&e.code==='declined'?'not saved':'file save not available here');return false}}
+  const L=lib();L[beat.name]=toObj();store.set('pk.lib',L)}
+ dirty=false;persist();toast(`saved "${beat.name}"`);return true}
+$('#save').onclick=()=>{saveBeat()};
+/* before replacing the current beat: offer to save unsaved changes */
+async function leaveOk(){if(!dirty)return true;
+ const a=await ask(`"${untitled()?'untitled':beat.name}" has unsaved changes`,['save','discard','cancel']);
+ return a==='save'?await saveBeat():a==='discard'}
+const nm=x=>String(x.o&&x.o.name||x.file.replace(/\.json$/i,''));
+function beatsList(){
+ if(NATIVE){const s=native('listBeats');if(!s||s==='null')return null;let a=[];try{a=JSON.parse(s)}catch(e){}
+  return a.map(f=>{let o=null;try{o=JSON.parse(f.text)}catch(e){}return{key:f.uri,file:f.file,o}})}
+ return Object.entries(lib()).map(([k,o])=>({key:k,file:k,o}))}
+let listed=[],armed=-1;
+function drawLib(){const L=beatsList();armed=-1;$('#fold').hidden=!NATIVE;$('#fname').hidden=!NATIVE;
+ if(NATIVE)$('#fname').textContent=L===null?'no beats folder picked yet':'folder: '+(native('folderName')||'?');
+ listed=(L||[]).sort((a,b)=>nm(a).localeCompare(nm(b)));
+ $('#lib').innerHTML=L===null?'<li class="empty">pick a folder · your beats are kept there as .json files</li>':listed.length?listed.map((x,i)=>{
+  const o=x.o||{},ok=Array.isArray(o.bar1)||Array.isArray(o.steps),m=METERS[o.meter]?o.meter:'4/4',n=o.bars===1?1:2;
+  return `<li><button class="ld" data-i="${i}">${esc(nm(x))} <small>${ok?`${clampBpm(o.bpm)} bpm · ${m} · ${n} bar${n>1?'s':''}`:"can't read this file"}</small></button><button class="x" data-del="${i}" aria-label="Delete ${esc(nm(x))}">×</button></li>`}).join('')
   :'<li class="empty">no saved beats yet · tap the floppy to save one</li>'}
 $('#load').onclick=()=>{drawLib();$('#libov').classList.add('open');$('#lclose').focus()};
-function use(b){stop();beat=b;drawAll();persist();closeOv();toast(`loaded "${beat.name}"`)}
-$('#lib').onclick=e=>{const ld=e.target.closest('[data-k]'),del=e.target.closest('[data-del]'),L=lib();
- if(del){delete L[del.dataset.del];store.set('pk.lib',L);drawLib()}
- else if(ld&&L[ld.dataset.k]){try{use(parse(L[ld.dataset.k]))}catch(x){toast('that beat looks broken')}}};
-$('#open').onclick=()=>$('#file').click();
+function use(b,msg){stop();beat=b;dirty=false;drawAll();persist();closeOv();toast(msg||`loaded "${beat.name}"`)}
+$('#lib').onclick=async e=>{const ld=e.target.closest('[data-i]'),del=e.target.closest('[data-del]');
+ if(del){const i=+del.dataset.del,x=listed[i];
+  if(armed!==i){drawLib();armed=i;const d=$(`#lib [data-del="${i}"]`);d.textContent='delete?';d.classList.add('arm');return}
+  if(NATIVE){if(native('deleteBeat',x.key)!=='ok'){toast('could not delete the file');return}}else{const L=lib();delete L[x.key];store.set('pk.lib',L)}
+  toast(`deleted "${nm(x)}"`);drawLib();return}
+ if(ld){const x=listed[+ld.dataset.i];let b;try{b=parse(x.o)}catch(err){return toast('that beat looks broken')}
+  if(await leaveOk())use(b)}};
+$('#open').onclick=async()=>{if(await leaveOk())$('#file').click()};
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{use(parse(JSON.parse(await f.text())))}catch(x){toast('not a pizza_katze beat file')}};
 $('#copy').onclick=()=>{navigator.clipboard.writeText(toJSON()).then(()=>toast('beat json copied'),()=>toast('copy blocked here'))};
-$('#new').onclick=()=>use({name:'untitled',bpm:beat.bpm,bars:beat.bars,meter:beat.meter,m:[blankBar(beat.meter),blankBar(beat.meter)]});
+$('#new').onclick=async()=>{if(await leaveOk())use({name:'untitled',bpm:beat.bpm,bars:beat.bars,meter:beat.meter,m:[blankBar(beat.meter),blankBar(beat.meter)]},'new beat')};
+$('#fold').onclick=async()=>{if(await pickFolder())toast('beats folder set');drawLib()};
 $('#lclose').onclick=closeOv;
 
+/* flash sync: extra delay for the blinking, for speakers or headphones that report their delay wrong */
+const drawSync=()=>{$('#sval').textContent=(syncMs>0?'+':'')+syncMs+' ms'};
+const setSync=v=>{syncMs=Math.max(-200,Math.min(400,v));store.set('pk.sync',syncMs);drawSync()};
+$('#sdn').onclick=()=>setSync(syncMs-10);$('#sup').onclick=()=>setSync(syncMs+10);
+
+/* back button / escape: close the topmost thing */
+function backOne(){if(askDone){askDone('cancel');return true}if(nameDone){nameDone(null);return true}
+ if(document.querySelector('.ov.open')){closeOv();return true}return false}
 /* hooks for the Android wrapper */
-window.pkSaved=ok=>toast(ok?'saved to file':'file skipped · kept in library');
-window.pkBack=()=>{if(document.querySelector('.ov.open')){closeOv();return true}return false};
+window.pkBack=backOne;
 window.pkStop=()=>stop();
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape')return closeOv();
+ if(e.key==='Escape')return backOne();
  if(e.code==='Space'&&!e.target.closest('input')&&!document.querySelector('.ov.open')){e.preventDefault();playing?stop():play()}});
 }
 </script>

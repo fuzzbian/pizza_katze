@@ -35,12 +35,19 @@ tap it, and allow "install unknown apps" for the app you opened it from
 when Android asks.
 
 ## How save / load work in the app
-- **Floppy**: keeps the beat in the in-app library and opens Android's
-  "save as" dialog for a `.json` file (cancel it to keep it in the library only).
-- **Folder**: shows the library, plus "open .json" (Android file picker),
-  "copy json" and "new beat".
-- Back button closes the picker/library first, then exits.
-- Playback stops when the app goes to the background.
+- **Floppy**: saves the beat as a `.json` file in your beats folder (you pick the
+  folder the first time you save). An untitled beat asks for a name first.
+  Saving again with the same name overwrites that file.
+- **Folder**: lists exactly the `.json` files in the beats folder. Tap one to load it,
+  × twice to delete the file. "open .json" opens any beat file from elsewhere,
+  "folder" switches to another beats folder.
+- Loading or starting a new beat while the current one has unsaved changes asks
+  whether to save it first.
+- Playback keeps going with the app in the background or the screen off
+  (a small "playing" notification shows while it plays).
+- Back button closes dialogs first, then exits.
+- Setup ("4/4" pad) has a **flash sync** nudge in case the blinking tiles and the
+  sound drift apart on your speakers or headphones.
 
 ## Beat file format
 ```json
