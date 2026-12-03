@@ -1,0 +1,40 @@
+{
+  "name": "pizza_katze",
+  "productName": "pizza_katze",
+  "version": "0.4.1",
+  "description": "lo-fi pixel beat sketcher",
+  "homepage": "https://github.com/fuzzbian/pizza_katze",
+  "main": "main.js",
+  "author": "fuzzbian",
+  "private": true,
+  "scripts": {
+    "start": "node scripts/copy-www.js && electron .",
+    "dist": "node scripts/copy-www.js && electron-builder --linux AppImage deb --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "de.pizzakatze.app",
+    "productName": "pizza_katze",
+    "files": [
+      "main.js",
+      "preload.js",
+      "build/icon.png",
+      "www/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "linux": {
+      "executableName": "pizza_katze",
+      "icon": "build/icon.png",
+      "category": "Audio",
+      "synopsis": "lo-fi pixel beat sketcher",
+      "maintainer": "fuzzbian <fuzzbian@users.noreply.github.com>",
+      "artifactName": "pizza_katze-${version}-${arch}.${ext}"
+    },
+    "publish": null
+  }
+}

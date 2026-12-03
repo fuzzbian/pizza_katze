@@ -36,7 +36,7 @@ svg{display:block;shape-rendering:crispEdges}
 .grp{display:grid;gap:2px;min-height:0;background:var(--line)}
 .grp.tri{background:#a9772f}
 .fill{background:var(--panel)}
-.t{container-type:size;position:relative;background:var(--panel);display:flex;flex-direction:column;justify-content:space-between;--p:4px;padding:3px var(--p);text-align:left;min-height:0}
+.t{container-type:size;position:relative;background:var(--panel);display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;--p:4px;padding:3px var(--p);text-align:left;min-height:0}
 .grp.tri .t{--p:2px}
 .t .ls{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-wrap:wrap;gap:1px .2em;align-content:flex-start;font-size:16px;font-size:clamp(14px,min(46cqw,36cqh),72px);line-height:.92}
 .t .ft{display:flex;justify-content:space-between;align-items:flex-end;color:var(--dim);font-size:14px;font-size:clamp(11px,15cqh,24px);line-height:1}
@@ -320,7 +320,9 @@ function hit(id,t,v){if(!bufs[id]||!ctx)return;const s=ctx.createBufferSource(),
 /* ---------- transport ----------
    a tiny worker ticks the scheduler: page timers get slowed down when the app is in the background
    or the screen is off, worker ticks don't. sounds are queued further ahead while hidden. */
-const native=(fn,...a)=>{try{if(window.Android&&window.Android[fn])return window.Android[fn](...a)}catch(e){}return undefined};
+/* app host bridge: window.Android in the Android app, window.pkHost in the desktop app */
+const HOST=window.pkHost||window.Android||null;
+const native=(fn,...a)=>{try{if(HOST&&HOST[fn])return HOST[fn](...a)}catch(e){}return undefined};
 let playing=false,cur=0,nextT=0,timer=null,queue=[],lit=null;
 function slots(){const out=[],ms=METERS[beat.meter];
  for(let b=0;b<beat.bars;b++)beat.m[b].forEach((gr,g)=>{const dur=60/beat.bpm*ms[g]/2/gr.length;gr.forEach((s,k)=>out.push({b,g,k,dur,s}))});return out}
@@ -437,11 +439,12 @@ $('#ncancel').onclick=()=>nameDone&&nameDone(null);
 /* ---------- save / load ----------
    app: beats are .json files in one folder you pick; the list shows exactly the files in it.
    browser: the file is offered as a download and the list keeps the beats you saved. */
-const NATIVE=!!(window.Android&&window.Android.writeBeat);
+const NATIVE=!!(HOST&&HOST.writeBeat);
 let dl=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(n=>{dl=n}).catch(()=>{})}catch(e){}
 const lib=()=>store.get('pk.lib')||{};
 let folderDone=null;window.pkFolder=ok=>{const f=folderDone;folderDone=null;f&&f(!!ok)};
-const pickFolder=()=>new Promise(r=>{folderDone=r;native('pickFolder')});
+// the host answers through window.pkFolder (Android) or by resolving a promise (desktop)
+const pickFolder=()=>new Promise(r=>{folderDone=r;const x=native('pickFolder');if(x&&typeof x.then==='function')x.then(ok=>window.pkFolder(ok),()=>window.pkFolder(false))});
 const fileFor=n=>(n.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').trim()||'beat').slice(0,60)+'.json';
 const untitled=()=>!beat.name.trim()||beat.name.trim().toLowerCase()==='untitled';
 async function saveBeat(){
@@ -478,7 +481,7 @@ function use(b,msg,from){stop();beat=b;dirty=false;src=from||null;drawAll();pers
 $('#lib').onclick=async e=>{const ld=e.target.closest('[data-i]'),del=e.target.closest('[data-del]');
  if(del){const i=+del.dataset.del,x=listed[i];
   if(armed!==i){drawLib();armed=i;const d=$(`#lib [data-del="${i}"]`);d.textContent='delete?';d.classList.add('arm');return}
-  if(NATIVE){if(native('deleteBeat',x.key)!=='ok'){toast('could not delete the file');return}}else{const L=lib();delete L[x.key];store.set('pk.lib',L)}
+  if(NATIVE){if(await native('deleteBeat',x.key)!=='ok'){toast('could not delete the file');return}}else{const L=lib();delete L[x.key];store.set('pk.lib',L)}
   if(src&&src.file.toLowerCase()===String(x.file).toLowerCase()){src=null;dirty=true;persist()}
   toast(`deleted "${nm(x)}"`);drawLib();return}
  if(ld){const x=listed[+ld.dataset.i];let b;try{b=parse(x.o)}catch(err){return toast('that beat looks broken')}

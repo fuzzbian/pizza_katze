@@ -4,6 +4,23 @@ A lo-fi pixel beat sketcher. The whole app is one web page
 (`app/src/main/assets/www/index.html`) shown full screen in a WebView,
 locked to landscape. No libraries, no internet needed: the fonts are bundled.
 
+## Linux desktop version
+`desktop/` wraps the same page in its own window (Electron). Every push builds it
+on GitHub: open **Actions → build linux**, download **pizza_katze-linux**, unzip.
+
+- **AppImage** (any distro): `chmod +x pizza_katze-*.AppImage` and run it.
+  If it doesn't start, install FUSE 2 (`sudo apt install libfuse2t64`, older
+  Ubuntu/Debian: `libfuse2`). On Ubuntu 24.04+ it may also need
+  `./pizza_katze-*.AppImage --no-sandbox`, or use the .deb instead.
+- **.deb** (Ubuntu/Debian): `sudo apt install ./pizza_katze-*.deb`, then start
+  pizza_katze from the app menu.
+
+Beats work like on Android: pick a beats folder on the first save; the list shows
+the `.json` files in it; deleting moves the file to the trash. F11 = fullscreen,
+space = play/stop.
+
+Run from source: `cd desktop && npm ci && npm start`.
+
 ## Get the APK
 
 ### Option A: let GitHub build it (nothing to install)
