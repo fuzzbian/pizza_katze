@@ -2,10 +2,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('pkHost', {
-  pickFolder: () => ipcRenderer.invoke('pickFolder'),                 // Promise<boolean>
-  folderName: () => ipcRenderer.sendSync('folderName'),
-  listBeats: () => ipcRenderer.sendSync('listBeats'),
-  writeBeat: (file, data) => ipcRenderer.sendSync('writeBeat', String(file), String(data)),
-  deleteBeat: file => ipcRenderer.invoke('deleteBeat', String(file)), // Promise<"ok"|"error">
+  // kind: 'beats' or 'songs' (each has its own folder)
+  pickFolder: kind => ipcRenderer.invoke('pickFolder', String(kind)),                          // Promise<boolean>
+  folderName: kind => ipcRenderer.sendSync('folderName', String(kind)),
+  listBeats: kind => ipcRenderer.sendSync('listBeats', String(kind)),
+  writeBeat: (file, data, kind) => ipcRenderer.sendSync('writeBeat', String(file), String(data), String(kind)),
+  deleteBeat: (file, kind) => ipcRenderer.invoke('deleteBeat', String(file), String(kind)),    // Promise<"ok"|"error">
   setPlaying: () => {},                                               // nothing needed on desktop
 });

@@ -15,8 +15,9 @@ on GitHub: open **Actions → build linux**, download **pizza_katze-linux**, unz
 - **.deb** (Ubuntu/Debian): `sudo apt install ./pizza_katze-*.deb`, then start
   pizza_katze from the app menu.
 
-Beats work like on Android: pick a beats folder on the first save; the list shows
-the `.json` files in it; deleting moves the file to the trash. F11 = fullscreen,
+Beats and songs work like on Android: pick a beats folder and a songs folder on
+the first save of each; the list shows the `.json` files in it; deleting moves the
+file to the trash. F11 = fullscreen,
 space = play/stop.
 
 Run from source: `cd desktop && npm ci && npm start`.
@@ -64,6 +65,33 @@ when Android asks.
 - Playback keeps going with the app in the background or the screen off
   (a small "playing" notification shows while it plays).
 - Back button closes dialogs first, then exits.
+
+## Songs
+Setup (the "4/4" / "song" pad) switches between **beat** and **song** mode.
+A song is 16 tiles; each tile is a saved beat played ×1–16 times, or a **:||**
+repeat sign that plays the beats before it again (back to the previous :||).
+Empty tiles are skipped; after the last tile the song loops. One tempo per song.
+Songs live in their own **songs folder** (picked on the first song save) and
+point to beat files in the beats folder by file name: edit a beat and every song
+using it changes too. A tile whose beat file is gone shows "missing".
+
+Song file:
+```json
+{
+  "app": "pizza_katze",
+  "version": 2,
+  "type": "song",
+  "name": "subway song",
+  "bpm": 96,
+  "parts": [
+    {"beat":"intro.json","name":"intro","times":2},
+    {"beat":"groove.json","name":"groove","times":4},
+    {"type":"repeat","parts":2,"times":2},
+    null,
+    ...16 entries in total...
+  ]
+}
+```
 
 ## Beat file format
 ```json

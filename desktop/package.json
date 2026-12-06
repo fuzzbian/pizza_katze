@@ -1,7 +1,7 @@
 {
   "name": "pizza_katze",
   "productName": "pizza_katze",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "lo-fi pixel beat sketcher",
   "homepage": "https://github.com/fuzzbian/pizza_katze",
   "main": "main.js",

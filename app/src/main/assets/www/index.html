@@ -100,6 +100,36 @@ svg{display:block;shape-rendering:crispEdges}
 .fl{margin:0 0 4px;color:var(--dim);font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .btn[hidden],.fl[hidden]{display:none}
 .ov.dlg{z-index:7}
+.mode{display:flex;gap:4px;flex:none}.mode .btn{flex:none;min-width:64px;min-height:40px;font-size:20px;padding:2px 8px}
+/* song screen */
+.song{grid-row:1/-1;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:5px 3px;min-height:0;background:var(--line)}
+.t.st .sn{font-size:15px;font-size:clamp(13px,min(22cqw,22cqh),40px);color:var(--ink);line-height:.9;overflow:hidden;display:block;overflow-wrap:anywhere}
+.t.st .ft{white-space:nowrap}
+.t.st .si{flex:none;color:var(--dim);font-size:13px;font-size:clamp(11px,15cqh,22px);line-height:1;white-space:nowrap;overflow:hidden;margin:1px 0}
+.t.st .si .sh{display:none}
+@container (max-width:84px){.t.st .si .lo{display:none}.t.st .si .sh{display:inline}}
+.t.st .pos{color:var(--cy)}
+.t.st.on .si,.t.st.on .pos{color:#140c04}
+.t.st .rep{font-weight:400;color:var(--cy);font-size:15px;font-size:clamp(13px,20cqh,30px)}
+.t.st.empty{align-items:center;justify-content:center;color:#4a3a2a;font-size:28px}
+.t.st.miss .sn{color:var(--K)}
+.t.st.on .sn,.t.st.on .rep{color:#140c04}
+/* song part picker */
+.sp{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:10px;align-items:start}
+.sp .lib{max-height:52cqh}
+.sp .ld[aria-pressed=true]{background:#3d2806;color:var(--ink)}
+.rp{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.rr{display:flex;align-items:center;gap:4px}.rr small{color:var(--dim);font-size:17px;width:40px;flex:none}
+.rr .btn{flex:none;width:40px;min-height:42px;font-size:26px;padding:0}
+.rr b{font-weight:400;font-size:30px;color:var(--cy);min-width:44px;text-align:center}
+#prow[hidden]{display:none}
+.sp .ld.repo{color:var(--cy)}.rpi svg{display:inline-block;height:16px;width:auto;vertical-align:-2px}
+/* repeat sections on the song screen */
+.t.st.sec{box-shadow:inset 0 -4px 0 var(--sc)}
+.t.st.rp1 .sn{color:var(--sc,var(--cy))}.t.st.rp1 .sn svg{height:22px;height:clamp(16px,38cqh,56px);width:auto}
+.t.st.act{background:#3d2806}
+.t.st.rp1 .sn{display:flex;align-items:center}
+@container (max-width:560px){.sp{grid-template-columns:minmax(0,1fr) 150px}.rr small{width:34px;font-size:15px}.rr .btn{width:32px}.rr b{font-size:26px;min-width:36px}}
 .box.sm{width:min(460px,100%)}
 .msg{margin:4px 2px 6px;font-size:24px;line-height:1.1;text-align:center}
 .nin{display:block;width:calc(100% - 6px);margin:10px 3px 4px;height:46px;background:#0c0804;border:0;color:var(--ink);font:26px "VT323",monospace;padding:0 10px}
@@ -139,9 +169,9 @@ svg{display:block;shape-rendering:crispEdges}
 
 <div class="ov" id="measov" role="dialog" aria-modal="true" aria-labelledby="mh">
  <div class="box px">
-  <div class="bh"><h2 id="mh">SETUP</h2><button class="btn pri px" id="mclose">done</button></div>
+  <div class="bh"><div class="mode" role="radiogroup" aria-label="Mode"><button class="btn px tg" data-mode="beat" role="radio">beat</button><button class="btn px tg" data-mode="song" role="radio">song</button></div><h2 id="mh">SETUP</h2><button class="btn pri px" id="mclose">done</button></div>
   <div class="mtr" id="mtr"></div>
-  <div class="row"><button class="btn px tg" data-fine="0">8ths</button><button class="btn px tg" data-fine="1">16ths</button><button class="btn px tg" data-bars="1">1 bar</button><button class="btn px tg" data-bars="2">2 bars</button><button class="btn px" id="copyb" aria-label="Copy bar 1 to bar 2">copy 1 → 2</button></div>
+  <div class="row" id="mrow"><button class="btn px tg" data-fine="0">8ths</button><button class="btn px tg" data-fine="1">16ths</button><button class="btn px tg" data-bars="1">1 bar</button><button class="btn px tg" data-bars="2">2 bars</button><button class="btn px" id="copyb" aria-label="Copy bar 1 to bar 2">copy 1 → 2</button></div>
  </div>
 </div>
 
@@ -154,6 +184,18 @@ svg{display:block;shape-rendering:crispEdges}
   <input type="file" id="file" accept=".json,application/json" hidden>
  </div>
 </div>
+<div class="ov" id="spov" role="dialog" aria-modal="true" aria-labelledby="sph">
+ <div class="box px">
+  <div class="bh"><button class="arr" id="sprev" aria-label="Previous part">&lsaquo;</button><h2 id="sph"></h2><button class="arr" id="snext" aria-label="Next part">&rsaquo;</button><button class="btn px" id="sedit">edit beat</button><button class="btn px" id="sclr">clear</button><button class="btn pri px" id="sdone">done</button></div>
+  <div class="sp">
+   <ul class="lib" id="slist"></ul>
+   <div class="rp">
+    <div class="rr"><small>plays</small><button class="btn px" id="tdn" aria-label="Play fewer times">−</button><b id="tval">×1</b><button class="btn px" id="tup" aria-label="Play more times">+</button></div>
+    <div class="rr" id="prow"><small>parts</small><button class="btn px" id="pdn" aria-label="Fewer parts in the repeat">−</button><b id="pval">1</b><button class="btn px" id="pup" aria-label="More parts in the repeat">+</button></div></div>
+  </div>
+ </div>
+</div>
+
 <div class="ov dlg" id="askov" role="alertdialog" aria-modal="true" aria-labelledby="askm">
  <div class="box px sm"><p class="msg" id="askm"></p><div class="row" id="askb"></div></div>
 </div>
@@ -197,6 +239,8 @@ try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landsc
 /* 8th note, and 8th note with a little 3 for triplets */
 const EN=['....x..','....xx.','....x.x','....x..','....x..','.xxxx..','xxxxx..','xxxx...','.xx....'];
 const SN=['....x..','....xx.','....x.x','....xx.','....x.x','.xxxx..','xxxxx..','xxxx...','.xx....'];
+/* repeat signs as in sheet music: end ":||" and start "||:" (dots, thin bar, thick bar) */
+const RPE=['...x.xx','...x.xx','.x.x.xx','...x.xx','...x.xx','...x.xx','.x.x.xx','...x.xx','...x.xx'];
 const T3=EN.map((r,i)=>(['xxx.','..x.','.xx.','..x.','xxx.'][i]||'....')+r.slice(1));
 const TRI=f=>Array.from({length:11},(_,r)=>{const e=r<=5?r:10-r;return Array.from({length:7},(_,c)=>c===0||c===e||(f&&c<e)?'x':'.').join('')});
 const FOLD=['bbbbb.......','bLLLLbbbbbbb','bLLLLLLLLLLb','bLLLLLLLLLLb','bLLLLLLLLLLb','bLLLLLLLLLLb','bLLLLLLLLLLb','bLLLLLLLLLLb','bbbbbbbbbbbb'];
@@ -250,6 +294,43 @@ let beat,dirty=false,src=null;try{const c=store.get('pk.cur');beat=parse(c);dirt
 const persist=()=>store.set('pk.cur',Object.assign(toObj(),{dirty,src}));
 const changed=()=>{dirty=true;persist()};
 
+/* ---------- songs ----------
+   a song = 16 parts; each part = a saved beat (by its file name) played N times; one tempo for the song.
+   file: {"type":"song", "name", "bpm", "parts":[{"beat":"rock + fill.json","name":"rock + fill","times":2}, null, ...]}
+   a part can also be a repeat sign :|| that plays the parts before it again:
+   {"type":"repeat","parts":3,"times":2} = the 3 beats before it, played twice in total.
+   a repeat only reaches back to the previous repeat sign (no repeats inside repeats). */
+const PARTS=16,MAXT=16;
+const clampT=v=>Math.min(MAXT,Math.max(1,Math.round(+v)||1));
+const clampR=v=>Math.min(MAXT,Math.max(2,Math.round(+v)||2));        // a repeat plays its section at least twice
+const clampS=v=>Math.min(PARTS-1,Math.max(1,Math.round(+v)||1));     // parts in a repeat section
+const isRep=p=>!!(p&&p.rep);
+const blankSong=bpm=>({name:'untitled',bpm:bpm||96,parts:Array(PARTS).fill(null)});
+function parseSong(o){if(!o||o.type!=='song'||!Array.isArray(o.parts))throw new Error('not a song');
+ return{name:String(o.name||'untitled').slice(0,40),bpm:clampBpm(o.bpm),
+  parts:Array.from({length:PARTS},(_,i)=>{const p=o.parts[i];
+   if(p&&p.type==='repeat')return{rep:true,span:clampS(p.parts),times:clampR(p.times)};
+   return p&&typeof p.beat==='string'&&p.beat?
+   {file:p.beat.slice(0,200),name:String(p.name||p.beat.replace(/\.json$/i,'')).slice(0,40),times:clampT(p.times)}:null})}}
+const songObj=()=>({app:'pizza_katze',version:2,type:'song',name:song.name,bpm:song.bpm,
+ parts:song.parts.map(p=>!p?null:p.rep?{type:'repeat',parts:p.span,times:p.times}:{beat:p.file,name:p.name,times:p.times})});
+/* repeat sections: [{rep: index of the :|| tile, members: beat tiles in it, start, color}] */
+const SECCOL=['#5fd3c4','#b48cff','#ff6fae','#8fd16a'];
+function sections(){const out=[];let since=[];
+ song.parts.forEach((p,i)=>{if(!p)return;
+  if(p.rep){const mem=since.slice(-p.span);out.push({rep:i,members:mem,start:mem.length?mem[0]:i,col:SECCOL[out.length%SECCOL.length]});since=[]}
+  else since.push(i)});return out}
+/* beat tiles available to the :|| at tile i (back to the previous :||) */
+function avail(i){let n=0;for(let j=i-1;j>=0;j--){const p=song.parts[j];if(!p)continue;if(p.rep)break;n++}return n}
+function songJSON(){const o=songObj(),L=['{'];
+ ['app','version','type','name','bpm'].forEach(k=>L.push(`  ${JSON.stringify(k)}: ${JSON.stringify(o[k])},`));
+ L.push('  "parts": [');o.parts.forEach((x,j)=>L.push('    '+JSON.stringify(x)+(j<o.parts.length-1?',':'')));L.push('  ]','}');return L.join('\n')}
+let MODE=store.get('pk.mode')==='song'?'song':'beat';
+let song,songDirty=false,songSrc=null;try{const c=store.get('pk.song');song=parseSong(c);songDirty=!!(c&&c.dirty);songSrc=c&&c.src||null}catch(e){song=blankSong(beat.bpm)}
+const persistSong=()=>store.set('pk.song',Object.assign(songObj(),{dirty:songDirty,src:songSrc}));
+let seqCache=null;   // the song as a list of steps; rebuilt after any change
+const songChanged=()=>{songDirty=true;seqCache=null;persistSong()};
+
 /* ---------- grid ---------- */
 const grid=$('#grid');let tileMap={};
 /* counts: 8ths "1 +", triplets "1 + a", 16ths "1 e + a"; 6/8 and 7/8 count every 8th */
@@ -283,8 +364,10 @@ function buildGrid(){const ms=METERS[beat.meter],fine=beat.fine,all=ms.map((_,g)
    '</div>'}).join('')+(used<W?'<div class="fill"></div>':'')+'</div>'}).join('');
  grid.querySelectorAll('.t').forEach(t=>{tileMap[`${t.dataset.b}-${t.dataset.g}-${t.dataset.k}`]=t;drawTile(+t.dataset.b,+t.dataset.g,+t.dataset.k)});
  $('#meas').innerHTML=`<b>${beat.meter}</b><small>${fine?'16ths':`${beat.bars} bar${beat.bars>1?'s':''}`}</small>`}
-function drawAll(){buildGrid();$('#bpm').value=beat.bpm;$('#name').value=beat.name}
-drawAll();
+function drawAll(){
+ if(MODE==='song'){buildSongGrid();$('#bpm').value=song.bpm;$('#name').value=song.name}
+ else{buildGrid();$('#bpm').value=beat.bpm;$('#name').value=beat.name}
+ $('#load').setAttribute('aria-label',MODE==='song'?'Load song':'Load beat');$('#save').setAttribute('aria-label',MODE==='song'?'Save song':'Save beat')}
 
 /* ---------- sound: tiny offline-rendered, bit-crushed drum kit ---------- */
 const bufs={};let ctx=null,master=null;
@@ -326,9 +409,30 @@ const native=(fn,...a)=>{try{if(HOST&&HOST[fn])return HOST[fn](...a)}catch(e){}r
 let playing=false,cur=0,nextT=0,timer=null,queue=[],lit=null;
 function slots(){const out=[],ms=METERS[beat.meter];
  for(let b=0;b<beat.bars;b++)beat.m[b].forEach((gr,g)=>{const dur=60/beat.bpm*ms[g]/2/gr.length;gr.forEach((s,k)=>out.push({b,g,k,dur,s}))});return out}
-function sched(){if(!playing||!ctx)return;const L=slots(),ahead=document.hidden?1.5:.12;
+/* song: every part's beat, step by step, times its repeats; steps carry their length in quarter notes
+   (frac) so the song tempo applies. the first step of each repeat marks which tile to light. */
+function songSeq(){if(seqCache)return seqCache;const idx=beatIndex(),out=[],secs=sections(),secOf={};
+ secs.forEach(sc=>sc.members.forEach(i=>secOf[i]=sc));
+ const steps={};   // one pass of a beat tile, built once
+ const stepsOf=i=>{if(i in steps)return steps[i];const p=song.parts[i],raw=idx.get(p.file.toLowerCase());let b=null;
+  if(raw)try{b=parse(raw)}catch(e){b=null}
+  const one=[];if(b){const ms=METERS[b.meter];
+   for(let bb=0;bb<b.bars;bb++)b.m[bb].forEach((gr,g)=>gr.forEach((s,k)=>one.push({s,frac:ms[g]/2/gr.length,pos:k?null:`${bb+1}.${g+1}`})))}
+  return steps[i]=one};
+ // each beat start carries: which tile, which repeat, which bar.beat, and (inside a :|| section) which pass
+ const playTile=(i,pass)=>{const p=song.parts[i],one=stepsOf(i),sc=secOf[i];
+  for(let r=0;r<p.times;r++)one.forEach(x=>out.push(x.pos?{s:x.s,frac:x.frac,key:'p'+i,lab:`${r+1}/${p.times}`,pos:x.pos,
+   rk:sc?sc.rep:-1,pl:sc?`${pass}/${song.parts[sc.rep].times}`:''}:x))};
+ song.parts.forEach((p,i)=>{if(!p)return;
+  if(p.rep){const sc=secs.find(x=>x.rep===i);if(sc)for(let pass=2;pass<=p.times;pass++)sc.members.forEach(j=>playTile(j,pass));return}
+  playTile(i,1)});
+ return seqCache=out}
+function sched(){if(!playing||!ctx)return;const song_=MODE==='song',L=song_?songSeq():slots(),ahead=document.hidden?1.5:.12;
+ if(!L.length){stop();return}
  while(nextT<ctx.currentTime+ahead){if(cur>=L.length)cur=0;const x=L[cur];
-  x.s.forEach(n=>hit(n.id,nextT,n.v));queue.push({key:`${x.b}-${x.g}-${x.k}`,t:nextT});nextT+=x.dur;cur=(cur+1)%L.length}
+  x.s.forEach(n=>hit(n.id,nextT,n.v));
+  if(!song_)queue.push({key:`${x.b}-${x.g}-${x.k}`,t:nextT});else if(x.key)queue.push({key:x.key,lab:x.lab,pos:x.pos,rk:x.rk,pl:x.pl,t:nextT});
+  nextT+=song_?60/song.bpm*x.frac:x.dur;cur=(cur+1)%L.length}
  if(queue.length>64)queue.splice(0,queue.length-64)}
 let worker=null;
 try{worker=new Worker(URL.createObjectURL(new Blob(['let t=0;onmessage=e=>{clearInterval(t);if(e.data)t=setInterval(()=>postMessage(0),e.data)}'],{type:'text/javascript'})));worker.onmessage=()=>sched()}catch(e){worker=null}
@@ -338,18 +442,29 @@ const ticking=on=>{if(worker)worker.postMessage(on?25:0);else{clearInterval(time
 function heard(){try{const ts=ctx.getOutputTimestamp&&ctx.getOutputTimestamp();
   if(ts&&ts.contextTime>0&&ts.performanceTime>0)return ts.contextTime+(performance.now()-ts.performanceTime)/1000}catch(e){}
  return ctx.currentTime-(ctx.outputLatency||ctx.baseLatency||0)}
-function frame(){if(!playing)return;const now=heard();let k=null;while(queue.length&&queue[0].t<=now)k=queue.shift().key;if(k)flash(k);requestAnimationFrame(frame)}
-function unlight(){if(lit)lit.classList.remove('on','hit');lit=null}
-function flash(key){unlight();const t=tileMap[key];if(!t)return;void t.offsetWidth;t.classList.add('on','hit');lit=t}
-function play(){if(playing)return;if(!audio())return toast('no audio in this browser');playing=true;cur=0;queue=[];nextT=ctx.currentTime+.08;sched();ticking(true);
+function frame(){if(!playing)return;const now=heard();let q=null;while(queue.length&&queue[0].t<=now)q=queue.shift();if(q)flash(q.key,q.lab,q.pos,q.rk,q.pl);requestAnimationFrame(frame)}
+let litRep=null;
+function unrep(){if(litRep){litRep.classList.remove('act');const r=litRep.querySelector('.rep');if(r&&r.dataset.x)r.textContent=r.dataset.x}litRep=null}
+function unlight(){unrep();if(lit){lit.classList.remove('on','hit');const r=lit.querySelector('.rep');if(r&&r.dataset.x)r.textContent=r.dataset.x;const ps=lit.querySelector('.pos');if(ps)ps.textContent=''}lit=null}
+/* beat mode: blink the tile of the step. song mode: light the part and show which repeat it's on */
+function flash(key,lab,pos,rk,pl){if(key[0]==='p'){const t=songTiles[+key.slice(1)];if(!t)return;
+  if(lit!==t){unlight();t.classList.add('on');lit=t}const r=t.querySelector('.rep');if(r)r.textContent=lab;
+  const ps=t.querySelector('.pos');if(ps)ps.textContent=pos;
+  // inside a :|| section: the :|| tile counts the passes
+  const rt=rk>=0?songTiles[rk]:null;if(rt!==litRep)unrep();
+  if(rt){rt.classList.add('act');litRep=rt;const rr=rt.querySelector('.rep');if(rr)rr.textContent=pl}return}
+ unlight();const t=tileMap[key];if(!t)return;void t.offsetWidth;t.classList.add('on','hit');lit=t}
+function play(){if(playing)return;if(!audio())return toast('no audio in this browser');
+ if(MODE==='song'&&!songSeq().length)return toast('add saved beats to the song first');playing=true;cur=0;queue=[];nextT=ctx.currentTime+.08;sched();ticking(true);
  requestAnimationFrame(frame);setPlayIcon(true);$('#app').classList.add('playing');native('setPlaying',true)}
 function stop(){const was=playing;playing=false;ticking(false);queue=[];unlight();setPlayIcon(false);$('#app').classList.remove('playing');if(was)native('setPlaying',false)}
 $('#play').onclick=play;$('#stop').onclick=stop;
-const setBpm=v=>{beat.bpm=clampBpm(v);$('#bpm').value=beat.bpm;changed()};
+const curBpm=()=>MODE==='song'?song.bpm:beat.bpm;
+const setBpm=v=>{const b=clampBpm(v);$('#bpm').value=b;if(MODE==='song'){song.bpm=b;songChanged()}else{beat.bpm=b;changed()}};
 $('#bpm').onchange=e=>setBpm(e.target.value);
 /* tap = ±1, hold = repeat, keep holding = jump in 5s */
 function holdable(el,dir){let t1=null,held=false;
- const nudge=big=>setBpm(big?(dir>0?Math.floor(beat.bpm/5)*5+5:Math.ceil(beat.bpm/5)*5-5):beat.bpm+dir);
+ const nudge=big=>{const v=curBpm();setBpm(big?(dir>0?Math.floor(v/5)*5+5:Math.ceil(v/5)*5-5):v+dir)};
  const end=()=>{clearTimeout(t1);t1=null};
  el.addEventListener('pointerdown',e=>{if(e.button>0)return;end();held=true;nudge(false);let n=0;
   const tick=()=>{n++;nudge(n>16);t1=setTimeout(tick,n>16?220:90)};t1=setTimeout(tick,380)});
@@ -357,7 +472,7 @@ function holdable(el,dir){let t1=null,held=false;
  el.addEventListener('click',()=>{if(held){held=false;return}nudge(false)});
  el.addEventListener('contextmenu',e=>e.preventDefault())}
 holdable($('#bdn'),-1);holdable($('#bup'),1);
-$('#name').oninput=e=>{beat.name=e.target.value;changed()};
+$('#name').oninput=e=>{if(MODE==='song'){song.name=e.target.value;songChanged()}else{beat.name=e.target.value;changed()}};
 
 /* ---------- count picker ---------- */
 const P={b:0,g:0,k:0};let mode=0;const pick=$('#pick');
@@ -374,7 +489,7 @@ function drawPick(){const gr=beat.m[P.b][P.g],st=slot();
 function openPick(b,g,k){Object.assign(P,{b,g,k});mode=0;drawPick();pick.classList.add('open');pick.querySelector('.op').focus()}
 const closeOv=()=>{const was=document.querySelector('.ov.open:not(.dlg)');document.querySelectorAll('.ov:not(.dlg)').forEach(o=>o.classList.remove('open'));
  if(was===pick){const t=tileMap[`${P.b}-${P.g}-${P.k}`];t&&t.focus()}};
-grid.onclick=e=>{const t=e.target.closest('.t');if(t)openPick(+t.dataset.b,+t.dataset.g,+t.dataset.k)};
+grid.onclick=e=>{const t=e.target.closest('.t');if(!t)return;if(t.dataset.p!==undefined)openPart(+t.dataset.p);else openPick(+t.dataset.b,+t.dataset.g,+t.dataset.k)};
 $('#opts').onclick=e=>{const b=e.target.closest('.op');if(!b)return;const id=b.dataset.id,st=slot(),ex=st.find(n=>n.id===id);
  if(ex&&ex.v===mode)st.splice(st.indexOf(ex),1);
  else{if(ex)ex.v=mode;else{if(id==='H'||id==='[H]'){const o=st.findIndex(n=>n.id===(id==='H'?'[H]':'H'));if(o>=0)st.splice(o,1)}st.push({id,v:mode})}
@@ -397,11 +512,15 @@ document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.
 
 /* ---------- bar setup ---------- */
 $('#mtr').innerHTML=Object.keys(METERS).map(m=>`<button class="btn px tg" data-m="${m}"><b>${m}</b><small>${MDESC[m]}</small></button>`).join('');
-function drawMeas(){document.querySelectorAll('#mtr [data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===beat.meter));
+function drawMeas(){const sm=MODE==='song';
+ document.querySelectorAll('[data-mode]').forEach(b=>{const on=b.dataset.mode===MODE;b.setAttribute('aria-pressed',on);b.setAttribute('aria-checked',on);b.textContent=(on?'● ':'○ ')+b.dataset.mode});
+ // song mode: the window stays the same, the beat settings are just greyed out
+ document.querySelectorAll('#mtr .btn,#mrow .btn').forEach(b=>b.disabled=sm);
+ document.querySelectorAll('#mtr [data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===beat.meter));
  document.querySelectorAll('[data-bars]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bars===beat.bars));
  document.querySelectorAll('[data-fine]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.fine==='1')===beat.fine));
  // 16ths is always one bar: "1 bar" stays selected, "2 bars" and copy are greyed out
- document.querySelectorAll('[data-bars="2"],#copyb').forEach(b=>{b.disabled=beat.fine;b.hidden=false})}
+ document.querySelectorAll('[data-bars="2"],#copyb').forEach(b=>{b.disabled=sm||beat.fine;b.hidden=false})}
 $('#meas').onclick=()=>{drawMeas();$('#measov').classList.add('open');$('#mclose').focus()};
 /* switching measure: every note keeps its place in time (counted in 8ths from the start of the bar);
    notes that fall between the new tiles go to the tile just before; what's past the new bar end is dropped */
@@ -423,6 +542,8 @@ document.querySelectorAll('[data-fine]').forEach(b=>b.onclick=()=>{const fine=b.
 document.querySelectorAll('[data-bars]').forEach(b=>b.onclick=()=>{beat.bars=+b.dataset.bars;buildGrid();drawMeas();changed()});
 $('#copyb').onclick=()=>{beat.m[1]=clone(beat.m[0]);beat.bars=2;buildGrid();drawMeas();changed();toast('bar 1 copied to bar 2')};
 $('#mclose').onclick=closeOv;
+function setMode(m){if(m===MODE)return;stop();MODE=m;store.set('pk.mode',m);seqCache=null;drawAll();drawMeas()}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 
 /* ---------- small dialogs: ask a question, ask for a name ---------- */
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600)}
@@ -431,7 +552,7 @@ function ask(msg,choices){return new Promise(res=>{$('#askm').textContent=msg;
  $('#askb').innerHTML=choices.map((c,i)=>`<button class="btn px${i===0?' pri':''}" data-a="${c}">${c}</button>`).join('');
  askDone=v=>{$('#askov').classList.remove('open');askDone=null;res(v)};$('#askov').classList.add('open');$('#askb button').focus()})}
 $('#askb').onclick=e=>{const b=e.target.closest('[data-a]');if(b&&askDone)askDone(b.dataset.a)};
-function askName(){return new Promise(res=>{const i=$('#nin');i.value='';
+function askName(what){return new Promise(res=>{const i=$('#nin');i.value='';$('#nh').textContent=`NAME THIS ${(what||'beat').toUpperCase()}`;
  nameDone=v=>{$('#nameov').classList.remove('open');nameDone=null;res(v)};$('#nameov').classList.add('open');i.focus()})}
 $('#nform').onsubmit=e=>{e.preventDefault();const v=$('#nin').value.trim().slice(0,40);if(!v||v.toLowerCase()==='untitled'){$('#nin').focus();return}nameDone&&nameDone(v)};
 $('#ncancel').onclick=()=>nameDone&&nameDone(null);
@@ -442,58 +563,146 @@ $('#ncancel').onclick=()=>nameDone&&nameDone(null);
 const NATIVE=!!(HOST&&HOST.writeBeat);
 let dl=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(n=>{dl=n}).catch(()=>{})}catch(e){}
 const lib=()=>store.get('pk.lib')||{};
+const slib=()=>store.get('pk.songs')||{};   // browser only: saved songs
 let folderDone=null;window.pkFolder=ok=>{const f=folderDone;folderDone=null;f&&f(!!ok)};
 // the host answers through window.pkFolder (Android) or by resolving a promise (desktop)
-const pickFolder=()=>new Promise(r=>{folderDone=r;const x=native('pickFolder');if(x&&typeof x.then==='function')x.then(ok=>window.pkFolder(ok),()=>window.pkFolder(false))});
+const pickFolder=kind=>new Promise(r=>{folderDone=r;const x=native('pickFolder',kind||'beats');if(x&&typeof x.then==='function')x.then(ok=>window.pkFolder(ok),()=>window.pkFolder(false))});
 const fileFor=n=>(n.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').trim()||'beat').slice(0,60)+'.json';
 const untitled=()=>!beat.name.trim()||beat.name.trim().toLowerCase()==='untitled';
 async function saveBeat(){
- if(untitled()){const n=await askName();if(!n)return false;beat.name=n;$('#name').value=n;persist()}
+ if(untitled()){const n=await askName('beat');if(!n)return false;beat.name=n;if(MODE==='beat')$('#name').value=n;persist()}
  // same name as the file it came from: overwrite that file; renamed or new: its own file
  const file=src&&src.name===beat.name?src.file:fileFor(beat.name),json=toJSON();
- if(NATIVE){let r=native('writeBeat',file,json);
-  if(r==='nofolder'){toast('pick a folder for your beats');if(!await pickFolder()){toast('not saved · no folder picked');return false}r=native('writeBeat',file,json)}
+ if(NATIVE){let r=native('writeBeat',file,json,'beats');
+  if(r==='nofolder'){toast('pick a folder for your beats');if(!await pickFolder('beats')){toast('not saved · no folder picked');return false}r=native('writeBeat',file,json,'beats')}
   if(r!=='ok'){toast('could not save the file');return false}}
  else{if(dl){try{await dl.save({filename:file,data:json})}catch(e){toast(e&&e.code==='declined'?'not saved':'file save not available here');return false}}
   const L=lib();L[beat.name]=toObj();store.set('pk.lib',L)}
- src=NATIVE?{file,name:beat.name}:null;dirty=false;persist();toast(`saved "${beat.name}"`);return true}
-$('#save').onclick=()=>{saveBeat()};
+ src=NATIVE?{file,name:beat.name}:null;dirty=false;persist();seqCache=null;toast(`saved "${beat.name}"`);return true}
+const songUntitled=()=>!song.name.trim()||song.name.trim().toLowerCase()==='untitled';
+async function saveSong(){
+ if(songUntitled()){const n=await askName('song');if(!n)return false;song.name=n;$('#name').value=n;persistSong()}
+ const file=songSrc&&songSrc.name===song.name?songSrc.file:fileFor(song.name),json=songJSON();
+ if(NATIVE){let r=native('writeBeat',file,json,'songs');
+  if(r==='nofolder'){toast('pick a folder for your songs');if(!await pickFolder('songs')){toast('not saved · no folder picked');return false}r=native('writeBeat',file,json,'songs')}
+  if(r!=='ok'){toast('could not save the file');return false}}
+ else{if(dl){try{await dl.save({filename:file,data:json})}catch(e){toast(e&&e.code==='declined'?'not saved':'file save not available here');return false}}
+  const L=slib();L[song.name]=songObj();store.set('pk.songs',L)}
+ songSrc=NATIVE?{file,name:song.name}:null;songDirty=false;persistSong();toast(`saved "${song.name}"`);return true}
+$('#save').onclick=()=>{MODE==='song'?saveSong():saveBeat()};
 /* before replacing the current beat: offer to save unsaved changes */
 async function leaveOk(){if(!dirty)return true;
  const a=await ask(`"${untitled()?'untitled':beat.name}" has unsaved changes`,['save','discard','cancel']);
  return a==='save'?await saveBeat():a==='discard'}
+async function leaveSongOk(){if(!songDirty)return true;
+ const a=await ask(`song "${songUntitled()?'untitled':song.name}" has unsaved changes`,['save','discard','cancel']);
+ return a==='save'?await saveSong():a==='discard'}
 const nm=x=>String(x.o&&x.o.name||x.file.replace(/\.json$/i,''));
-function beatsList(){
- if(NATIVE){const s=native('listBeats');if(!s||s==='null')return null;let a=[];try{a=JSON.parse(s)}catch(e){}
+/* files in the beats or songs folder (app) or the saved beats / songs (browser); null = no folder picked.
+   if both folders are the same, songs and beats are told apart by "type" */
+const isSong=o=>!!(o&&o.type==='song');
+function beatsList(kind){kind=kind||'beats';let L;
+ if(NATIVE){const s=native('listBeats',kind);if(!s||s==='null')return null;let a=[];try{a=JSON.parse(s)}catch(e){}
   const seen=new Set();a=a.filter(f=>{const k=String(f.file).toLowerCase();if(seen.has(k))return false;seen.add(k);return true});
-  return a.map(f=>{let o=null;try{o=JSON.parse(f.text)}catch(e){}return{key:f.uri,file:f.file,o}})}
- return Object.entries(lib()).map(([k,o])=>({key:k,file:k,o}))}
+  L=a.map(f=>{let o=null;try{o=JSON.parse(f.text)}catch(e){}return{key:f.uri,file:f.file,o}})}
+ else L=Object.entries(kind==='songs'?slib():lib()).map(([k,o])=>({key:k,file:k,o}));
+ return L.filter(x=>kind==='songs'?isSong(x.o)||!x.o:!isSong(x.o))}
+/* saved beats by file name (lower case) -> their file contents, for songs */
+function beatIndex(){const m=new Map();(beatsList('beats')||[]).forEach(x=>{if(x.o)m.set(String(x.file).toLowerCase(),x.o)});return m}
 let listed=[],armed=-1;
-function drawLib(){const L=beatsList();armed=-1;$('#fold').hidden=!NATIVE;$('#fname').hidden=!NATIVE;
- if(NATIVE)$('#fname').textContent=L===null?'no beats folder picked yet':'folder: '+(native('folderName')||'?');
+const beatInfo=o=>{const ok=Array.isArray(o.bar1)||Array.isArray(o.steps),f=o.sixteenths===true||o.meter==='16ths',m=METERS[o.meter]?o.meter:'4/4',n=o.bars===1||f?1:2;
+ return ok?`${clampBpm(o.bpm)} bpm · ${m} · ${f?'16ths':`${n} bar${n>1?'s':''}`}`:"can't read this file"};
+const songInfo=o=>{if(!isSong(o))return "can't read this file";const n=o.parts.filter(p=>p&&p.beat).length;return `${clampBpm(o.bpm)} bpm · ${n} part${n===1?'':'s'}`};
+function drawLib(){const kind=MODE==='song'?'songs':'beats',what=kind.slice(0,-1),L=beatsList(kind);armed=-1;
+ $('#lh').textContent=`LOAD ${what.toUpperCase()}`;$('#new').textContent=`new ${what}`;
+ $('#fold').hidden=!NATIVE;$('#fname').hidden=!NATIVE;
+ if(NATIVE)$('#fname').textContent=L===null?`no ${kind} folder picked yet`:`${kind} folder: `+(native('folderName',kind)||'?');
  listed=(L||[]).sort((a,b)=>nm(a).localeCompare(nm(b)));
- $('#lib').innerHTML=L===null?'<li class="empty">pick a folder · your beats are kept there as .json files</li>':listed.length?listed.map((x,i)=>{
-  const o=x.o||{},ok=Array.isArray(o.bar1)||Array.isArray(o.steps),f=o.sixteenths===true||o.meter==='16ths',m=METERS[o.meter]?o.meter:'4/4',n=o.bars===1||f?1:2;
-  return `<li><button class="ld" data-i="${i}">${esc(nm(x))} <small>${ok?`${clampBpm(o.bpm)} bpm · ${m} · ${f?'16ths':`${n} bar${n>1?'s':''}`}`:"can't read this file"}</small></button><button class="x" data-del="${i}" aria-label="Delete ${esc(nm(x))}">×</button></li>`}).join('')
-  :'<li class="empty">no saved beats yet · tap the floppy to save one</li>'}
+ $('#lib').innerHTML=L===null?`<li class="empty">pick a folder · your ${kind} are kept there as .json files</li>`:listed.length?listed.map((x,i)=>
+  `<li><button class="ld" data-i="${i}">${esc(nm(x))} <small>${esc((kind==='songs'?songInfo:beatInfo)(x.o||{}))}</small></button><button class="x" data-del="${i}" aria-label="Delete ${esc(nm(x))}">×</button></li>`).join('')
+  :`<li class="empty">no saved ${kind} yet · tap the floppy to save one</li>`}
 $('#load').onclick=()=>{drawLib();$('#libov').classList.add('open');$('#lclose').focus()};
 function use(b,msg,from){stop();beat=b;dirty=false;src=from||null;drawAll();persist();closeOv();toast(msg||`loaded "${beat.name}"`)}
+function useSong(sg,msg,from){stop();song=sg;songDirty=false;songSrc=from||null;seqCache=null;drawAll();persistSong();closeOv();toast(msg||`loaded "${song.name}"`)}
 $('#lib').onclick=async e=>{const ld=e.target.closest('[data-i]'),del=e.target.closest('[data-del]');
  if(del){const i=+del.dataset.del,x=listed[i];
   if(armed!==i){drawLib();armed=i;const d=$(`#lib [data-del="${i}"]`);d.textContent='delete?';d.classList.add('arm');return}
-  if(NATIVE){if(await native('deleteBeat',x.key)!=='ok'){toast('could not delete the file');return}}else{const L=lib();delete L[x.key];store.set('pk.lib',L)}
-  if(src&&src.file.toLowerCase()===String(x.file).toLowerCase()){src=null;dirty=true;persist()}
-  toast(`deleted "${nm(x)}"`);drawLib();return}
- if(ld){const x=listed[+ld.dataset.i];let b;try{b=parse(x.o)}catch(err){return toast('that beat looks broken')}
+  const sm=MODE==='song',kind=sm?'songs':'beats';
+  if(NATIVE){if(await native('deleteBeat',x.key,kind)!=='ok'){toast('could not delete the file');return}}
+  else{const L=sm?slib():lib();delete L[x.key];store.set(sm?'pk.songs':'pk.lib',L)}
+  const s_=sm?songSrc:src;
+  if(s_&&s_.file.toLowerCase()===String(x.file).toLowerCase()){if(sm){songSrc=null;songDirty=true;persistSong()}else{src=null;dirty=true;persist()}}
+  seqCache=null;toast(`deleted "${nm(x)}"`);drawLib();return}
+ if(ld){const x=listed[+ld.dataset.i];
+  if(MODE==='song'){let sg;try{sg=parseSong(x.o)}catch(err){return toast('that song looks broken')}
+   if(await leaveSongOk())useSong(sg,null,NATIVE?{file:x.file,name:sg.name}:null);return}
+  let b;try{b=parse(x.o)}catch(err){return toast('that beat looks broken')}
   if(await leaveOk())use(b,null,NATIVE?{file:x.file,name:b.name}:null)}};
-$('#open').onclick=async()=>{if(await leaveOk())$('#file').click()};
-$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
- try{use(parse(JSON.parse(await f.text())))}catch(x){toast('not a pizza_katze beat file')}};
-$('#copy').onclick=()=>{navigator.clipboard.writeText(toJSON()).then(()=>toast('beat json copied'),()=>toast('copy blocked here'))};
-$('#new').onclick=async()=>{if(await leaveOk())use({name:'untitled',bpm:beat.bpm,bars:beat.bars,meter:beat.meter,fine:beat.fine,m:[blankBar(beat.meter,beat.fine),blankBar(beat.meter,beat.fine)]},'new beat')};
-$('#fold').onclick=async()=>{if(await pickFolder())toast('beats folder set');drawLib()};
+$('#open').onclick=()=>$('#file').click();
+/* any beat or song file: a song switches to song mode, a beat to beat mode */
+$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let o;
+ try{o=JSON.parse(await f.text())}catch(x){return toast('not a pizza_katze file')}
+ if(isSong(o)){let sg;try{sg=parseSong(o)}catch(x){return toast('that song looks broken')}if(await leaveSongOk()){setMode('song');useSong(sg)}return}
+ let b;try{b=parse(o)}catch(x){return toast('not a pizza_katze file')}if(await leaveOk()){setMode('beat');use(b)}};
+$('#copy').onclick=()=>{navigator.clipboard.writeText(MODE==='song'?songJSON():toJSON()).then(()=>toast(`${MODE} json copied`),()=>toast('copy blocked here'))};
+$('#new').onclick=async()=>{
+ if(MODE==='song'){if(await leaveSongOk())useSong(blankSong(song.bpm),'new song');return}
+ if(await leaveOk())use({name:'untitled',bpm:beat.bpm,bars:beat.bars,meter:beat.meter,fine:beat.fine,m:[blankBar(beat.meter,beat.fine),blankBar(beat.meter,beat.fine)]},'new beat')};
+$('#fold').onclick=async()=>{const kind=MODE==='song'?'songs':'beats';if(await pickFolder(kind))toast(`${kind} folder set`);seqCache=null;drawLib()};
 $('#lclose').onclick=closeOv;
 
+/* ---------- song screen ---------- */
+let songTiles=[];
+function buildSongGrid(){const idx=beatIndex(),secs=sections(),secAt={},startAt={};unlight();
+ secs.forEach(sc=>{for(let j=sc.start;j<=sc.rep;j++)secAt[j]=sc;if(sc.members.length)startAt[sc.start]=sc});
+ grid.style.aspectRatio='4/1';tileMap={};
+ grid.innerHTML='<div class="song">'+song.parts.map((p,i)=>{
+  const sc=secAt[i],secAttr=sc?` sec" style="--sc:${sc.col}`:'',mark='';   // sections show by color only
+  if(!p)return `<button class="t st empty${secAttr}" data-p="${i}" aria-label="Part ${i+1}: empty">+</button>`;
+  if(p.rep){const n=sc?sc.members.length:0;
+   return `<button class="t st rp1${secAttr}" data-p="${i}" aria-label="Part ${i+1}: repeat ${n} part${n===1?'':'s'} before, ${p.times} times">${mark}<span class="ls sn">${spr(RPE,{x:'currentColor'},4)}</span><span class="si">${n?`${n} part${n===1?'':'s'}`:'nothing to repeat'}</span><span class="ft"><span class="pos"></span><b class="rep" data-x="×${p.times}">×${p.times}</b></span></button>`}
+  const o=idx.get(p.file.toLowerCase()),name=(o&&o.name)||p.name,miss=!o;
+  let lo='missing',sh='missing',bars=0;
+  if(!miss){const f=o.sixteenths===true||o.meter==='16ths',m=METERS[o.meter]?o.meter:'4/4';bars=f||o.bars===1?1:2;
+   lo=`${m}${f?' 16ths':''} · ${bars} bar${bars>1?'s':''}`;sh=`${m}${f?'·16':''} ${bars}b`}
+  return `<button class="t st${miss?' miss':''}${secAttr}" data-p="${i}" aria-label="Part ${i+1}: ${esc(name)}, ${miss?'beat file missing':esc(lo)}, ${p.times} times${startAt[i]?', repeat starts here':''}">${mark}<span class="ls sn">${esc(name)}</span><span class="si"><span class="lo">${esc(lo)}</span><span class="sh">${esc(sh)}</span></span><span class="ft"><span class="pos"></span><b class="rep" data-x="×${p.times}">×${p.times}</b></span></button>`}).join('')+'</div>';
+ songTiles=[...grid.querySelectorAll('.t.st')];
+ const n=song.parts.filter(p=>p&&!p.rep).length;$('#meas').innerHTML=`<b>song</b><small>${n} part${n===1?'':'s'}</small>`}
+
+/* ---------- song part picker ---------- */
+let SP=0,spList=[];const spov=$('#spov');
+function drawPart(){const p=song.parts[SP],L=beatsList('beats'),r=isRep(p);
+ $('#sph').textContent=`PART ${SP+1}`;$('#tval').textContent=p?'×'+p.times:'×1';
+ $('#prow').hidden=!r;if(r)$('#pval').textContent=Math.min(p.span,avail(SP));
+ [$('#tdn'),$('#tup'),$('#sclr')].forEach(b=>b.disabled=!p);$('#sedit').disabled=!p||r;
+ spList=(L||[]).filter(x=>x.o).sort((a,b)=>nm(a).localeCompare(nm(b)));
+ const cur=p&&!r?p.file.toLowerCase():'';
+ const repItem=`<li><button class="ld repo" data-r aria-pressed="${r}">${r?'●':'○'} <span class="rpi">${spr(RPE,{x:'currentColor'},2)}</span> repeat <small>plays the parts before it again</small></button></li>`;
+ $('#slist').innerHTML=repItem+(L===null?'<li class="empty">no beats folder picked yet · pick the folder where your beats are</li><li><button class="btn px" id="spfold">pick beats folder</button></li>'
+  :spList.length?spList.map((x,i)=>{const on=String(x.file).toLowerCase()===cur;
+   return `<li><button class="ld" data-s="${i}" aria-pressed="${on}">${on?'●':'○'} ${esc(nm(x))} <small>${esc(beatInfo(x.o))}</small></button></li>`}).join('')
+  :'<li class="empty">no saved beats yet · save some beats first</li>')}
+function openPart(i){SP=i;drawPart();spov.classList.add('open');$('#sdone').focus()}
+$('#slist').onclick=async e=>{if(e.target.closest('#spfold')){if(await pickFolder('beats'))toast('beats folder set');seqCache=null;buildSongGrid();drawPart();return}
+ if(e.target.closest('[data-r]')){if(isRep(song.parts[SP]))return;
+  // new repeat: all beats since the previous :||, played twice
+  song.parts[SP]={rep:true,span:clampS(avail(SP)||1),times:2};songChanged();buildSongGrid();drawPart();return}
+ const b=e.target.closest('[data-s]');if(!b)return;const x=spList[+b.dataset.s],p=song.parts[SP];
+ song.parts[SP]={file:String(x.file),name:nm(x),times:p&&!p.rep?p.times:1};songChanged();buildSongGrid();drawPart()};
+const setTimes=d=>{const p=song.parts[SP];if(!p)return;p.times=p.rep?clampR(p.times+d):clampT(p.times+d);songChanged();buildSongGrid();drawPart()};
+$('#tdn').onclick=()=>setTimes(-1);$('#tup').onclick=()=>setTimes(1);
+/* how many beats before the :|| belong to its section (never more than there are back to the previous :||) */
+const setSpan=d=>{const p=song.parts[SP];if(!isRep(p))return;const a=avail(SP);p.span=clampS(Math.min(Math.min(p.span,a||1)+d,a||1));songChanged();buildSongGrid();drawPart()};
+$('#pdn').onclick=()=>setSpan(-1);$('#pup').onclick=()=>setSpan(1);
+$('#sclr').onclick=()=>{song.parts[SP]=null;songChanged();buildSongGrid();drawPart()};
+$('#sprev').onclick=()=>{SP=(SP+PARTS-1)%PARTS;drawPart()};$('#snext').onclick=()=>{SP=(SP+1)%PARTS;drawPart()};
+$('#sdone').onclick=closeOv;
+/* jump to beat mode with this part's beat loaded */
+$('#sedit').onclick=async()=>{const p=song.parts[SP];if(!p||p.rep)return;const o=beatIndex().get(p.file.toLowerCase());
+ if(!o)return toast("this beat's file is missing");let b;try{b=parse(o)}catch(x){return toast('that beat looks broken')}
+ closeOv();if(!await leaveOk())return;setMode('beat');use(b,`editing "${b.name}"`,NATIVE?{file:p.file,name:b.name}:null)};
+
+drawAll();
 
 /* back button / escape: close the topmost thing */
 function backOne(){if(askDone){askDone('cancel');return true}if(nameDone){nameDone(null);return true}

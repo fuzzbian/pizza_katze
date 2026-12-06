@@ -36,7 +36,8 @@ import java.util.Locale;
 /**
  * pizza_katze: the whole app is assets/www/index.html in a full-screen WebView.
  * Java only adds what a web page can't do on its own:
- *  - a beats folder (picked once) where beats are saved, listed, loaded and deleted as .json files
+ *  - a beats folder and a songs folder (each picked once) where .json files are saved, listed,
+ *    loaded and deleted; every folder call names its kind: "beats" or "songs"
  *  - opening any .json file with the Android file picker
  *  - keeping playback going in the background / with the screen off (PlaybackService)
  *  - back button closes dialogs first
@@ -51,6 +52,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> openCallback;
     private SharedPreferences prefs;
+    private String pendingKind = "beats"; // which folder the open folder picker is for
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -104,8 +106,13 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- beats folder
 
-    private Uri folder() {
-        String s = prefs.getString("folder", null);
+    /** settings key per kind; beats keep the key older versions used */
+    private static String key(String kind) {
+        return "songs".equals(kind) ? "folder_songs" : "folder";
+    }
+
+    private Uri folder(String kind) {
+        String s = prefs.getString(key(kind), null);
         if (s == null) return null;
         Uri u = Uri.parse(s);
         for (UriPermission p : getContentResolver().getPersistedUriPermissions()) {
@@ -166,7 +173,8 @@ public class MainActivity extends Activity {
     private class Bridge {
 
         @JavascriptInterface
-        public void pickFolder() {
+        public void pickFolder(String kind) {
+            pendingKind = kind;
             runOnUiThread(() -> {
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -181,8 +189,8 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String folderName() {
-            Uri tree = folder();
+        public String folderName(String kind) {
+            Uri tree = folder(kind);
             if (tree == null) return "";
             try (Cursor c = getContentResolver().query(folderDoc(tree),
                     new String[]{Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
@@ -194,8 +202,8 @@ public class MainActivity extends Activity {
 
         /** "null" when no folder is picked, otherwise [{uri, file, text}] */
         @JavascriptInterface
-        public String listBeats() {
-            Uri tree = folder();
+        public String listBeats(String kind) {
+            Uri tree = folder(kind);
             if (tree == null) return "null";
             try {
                 return children(tree, true).toString();
@@ -206,8 +214,8 @@ public class MainActivity extends Activity {
 
         /** "ok", "nofolder" or "error". Overwrites a file with the same name. */
         @JavascriptInterface
-        public String writeBeat(String filename, String data) {
-            Uri tree = folder();
+        public String writeBeat(String filename, String data, String kind) {
+            Uri tree = folder(kind);
             if (tree == null) return "nofolder";
             try {
                 ContentResolver cr = getContentResolver();
@@ -237,8 +245,8 @@ public class MainActivity extends Activity {
 
         /** Only deletes files inside the beats folder. */
         @JavascriptInterface
-        public String deleteBeat(String uri) {
-            Uri tree = folder();
+        public String deleteBeat(String uri, String kind) {
+            Uri tree = folder(kind);
             if (tree == null || uri == null) return "error";
             if (!uri.startsWith(tree.toString() + "/document/")) return "error";
             try {
@@ -295,7 +303,7 @@ public class MainActivity extends Activity {
                 try {
                     getContentResolver().takePersistableUriPermission(tree,
                             Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                    prefs.edit().putString("folder", tree.toString()).apply();
+                    prefs.edit().putString(key(pendingKind), tree.toString()).apply();
                     ok = true;
                 } catch (Exception ignored) {
                 }
